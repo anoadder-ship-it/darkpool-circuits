@@ -8,11 +8,14 @@ const COMP_DEF_OFFSET_MATCH_ORDERS: u32 = comp_def_offset("match_orders");
 const COMP_DEF_OFFSET_CANCEL_ORDER: u32 = comp_def_offset("cancel_trade_order");
 const COMP_DEF_OFFSET_SETTLE_MATCH: u32 = comp_def_offset("settle_match");
 const COMP_DEF_OFFSET_GET_STATS:    u32 = comp_def_offset("get_stats");
-const COMP_DEF_OFFSET_INIT_ORDER_BOOK: u32 = comp_def_offset("init_order_book");
+const COMP_DEF_OFFSET_INIT_ORDER_BOOK: u32 = comp_def_offset("init_order_book"); // ongebruikt, kept voor compat
+const COMP_DEF_OFFSET_PLACE_ORDER_NEW: u32 = comp_def_offset("place_order");
+const COMP_DEF_OFFSET_MATCH_PAIR: u32 = comp_def_offset("match_pair");
+const COMP_DEF_OFFSET_APPLY_FILL: u32 = comp_def_offset("apply_fill");
 const COMP_DEF_OFFSET_UPDATE_REPUTATION: u32 = comp_def_offset("update_reputation");
 const COMP_DEF_OFFSET_CHECK_THRESHOLD:   u32 = comp_def_offset("check_threshold");
 
-declare_id!("FiNnbmFNn9BfRNKarLSqVtnKvQ9JwcuUvHxZjvMbDVDL");
+declare_id!("Aoqbbr3V2PkzRcbiYzme8zmAKXbSQrEm88Wj9FwntQCj");
 
 // PoolStatus enum
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +73,9 @@ const SETTLE_MATCH_URL: &str = "https://github.com/anoadder-ship-it/darkpool-cir
 const INIT_ORDER_BOOK_V2_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.12.0/init_order_book.arcis";
 const GET_STATS_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.12.0/get_stats.arcis";
 const INIT_ORDER_BOOK_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.12.0/init_order_book.arcis";
+const PLACE_ORDER_NEW_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.13.0/place_order.arcis";
+const MATCH_PAIR_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.13.0/match_pair.arcis";
+const APPLY_FILL_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.13.0/apply_fill.arcis";
 const UPDATE_REPUTATION_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.11.5/update_reputation.arcis";
 const CHECK_THRESHOLD_URL:   &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.11.5/check_threshold.arcis";
 
@@ -79,57 +85,53 @@ pub mod solana_darkpool {
 
     pub fn init_place_order_comp_def(ctx: Context<InitPlaceOrderCompDef>) -> Result<()> {
         init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: PLACE_ORDER_URL.to_string(),
+            source: PLACE_ORDER_NEW_URL.to_string(),
             hash: circuit_hash!("place_order"),
         })))?;
         Ok(())
     }
 
-    pub fn init_match_orders_comp_def(ctx: Context<InitMatchOrdersCompDef>) -> Result<()> {
+    pub fn init_match_pair_comp_def(ctx: Context<InitMatchPairCompDef>) -> Result<()> {
         init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: MATCH_ORDERS_URL.to_string(),
-            hash: circuit_hash!("match_orders"),
+            source: MATCH_PAIR_URL.to_string(),
+            hash: circuit_hash!("match_pair"),
         })))?;
         Ok(())
     }
 
-    pub fn init_cancel_order_comp_def(ctx: Context<InitCancelTradeOrderCompDef>) -> Result<()> {
+    pub fn init_apply_fill_comp_def(ctx: Context<InitApplyFillCompDef>) -> Result<()> {
         init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: CANCEL_ORDER_URL.to_string(),
-            hash: circuit_hash!("cancel_trade_order"),
+            source: APPLY_FILL_URL.to_string(),
+            hash: circuit_hash!("apply_fill"),
         })))?;
         Ok(())
     }
 
-    pub fn init_get_stats_comp_def(ctx: Context<InitGetStatsCompDef>) -> Result<()> {
-        init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: GET_STATS_URL.to_string(),
-            hash: circuit_hash!("get_stats"),
-        })))?;
-        Ok(())
-    }
-
+    /// Plaatst een nieuwe order als klein, eigen account (geen groot
+    /// gedeeld orderboek meer). asset_id/is_buy/owner staan plaintext,
+    /// alleen bid/size/expires_at zijn versleuteld.
     pub fn place_order(
         ctx: Context<PlaceOrder>,
         computation_offset: u64,
-        enc_asset_id:   [u8; 32],
+        order_id:       u64,
+        asset_id:       u64,
+        is_buy:         bool,
         enc_bid:        [u8; 32],
         enc_size:       [u8; 32],
-        enc_is_buy:     [u8; 32],
         enc_expires_at: [u8; 32],
         pubkey: [u8; 32],
         nonce:  u128,
     ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
+        ctx.accounts.order_account.asset_id = asset_id;
+        ctx.accounts.order_account.owner    = ctx.accounts.payer.key();
+        ctx.accounts.order_account.is_buy   = is_buy;
+        ctx.accounts.order_account.active   = true;
+
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .account(ctx.accounts.order_book_state.key(), 8, (ORDER_BOOK_CT_LEN * 32) as u32)
-            .x25519_pubkey(pubkey)
             .plaintext_u128(nonce)
-            .encrypted_u64(enc_asset_id)
             .encrypted_u64(enc_bid)
             .encrypted_u64(enc_size)
-            .encrypted_u64(enc_is_buy)
             .encrypted_u64(enc_expires_at)
             .build();
         let callback_ix = CallbackInstruction {
@@ -137,12 +139,12 @@ pub mod solana_darkpool {
             discriminator: instruction::PlaceOrderCallback::DISCRIMINATOR.to_vec(),
             accounts: vec![
                 CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
-                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_PLACE_ORDER), is_writable: false },
+                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_PLACE_ORDER_NEW), is_writable: false },
                 CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
+                CallbackAccount { pubkey: derive_comp_pda!(computation_offset, ctx.accounts.mxe_account), is_writable: false },
                 CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
                 CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.order_book_state.key(), is_writable: true },
-                CallbackAccount { pubkey: ctx.accounts.payer.key(), is_writable: false },
+                CallbackAccount { pubkey: ctx.accounts.order_account.key(), is_writable: true },
             ],
         };
         queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
@@ -155,248 +157,108 @@ pub mod solana_darkpool {
         output: SignedComputationOutputs<PlaceOrderOutput>,
     ) -> Result<()> {
         let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(PlaceOrderOutput { field_0 }) => (field_0.field_0, field_0.field_1),
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
+            Ok(PlaceOrderOutput { field_0 }) => field_0,
+            Err(e) => return Err(e),
         };
-        let (book, placed_index) = o;
-        {
-            let data = ctx.accounts.order_book_state.to_account_info();
-            let mut bytes = data.try_borrow_mut_data()?;
-            for (i, ct) in book.ciphertexts.iter().enumerate() {
-                let start = 8 + i * 32;
-                bytes[start..start + 32].copy_from_slice(ct);
-            }
-            if placed_index < ORDER_BOOK_MAX_ORDERS as u64 {
-                let owners_start = 8 + ORDER_BOOK_CT_LEN * 32 + (placed_index as usize) * 32;
-                bytes[owners_start..owners_start + 32].copy_from_slice(&ctx.accounts.owner.key().to_bytes());
-            }
+        let data = ctx.accounts.order_account.to_account_info();
+        let mut bytes = data.try_borrow_mut_data()?;
+        for (i, ct) in o.ciphertexts.iter().enumerate() {
+            let start = 8 + 8 + 32 + 1 + 1 + i * 32; // na discriminator+asset_id+owner+is_buy+active
+            bytes[start..start + 32].copy_from_slice(ct);
         }
-        emit!(OrderPlacedEvent { placed_index, nonce: book.nonce.to_le_bytes() });
+        emit!(OrderPlacedEvent { order_account: ctx.accounts.order_account.key(), nonce: o.nonce.to_le_bytes() });
         Ok(())
     }
 
-    pub fn match_orders(
-        ctx: Context<MatchOrders>,
+    /// Vergelijkt twee specifieke orders (koop vs verkoop, door de client
+    /// vooraf gevonden via plaintext asset_id/is_buy/active-filters).
+    pub fn match_pair(
+        ctx: Context<MatchPair>,
         computation_offset: u64,
-        enc_asset_id: [u8; 32],
         current_time: u64,
         pubkey: [u8; 32],
         nonce:  u128,
     ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .account(ctx.accounts.order_book_state.key(), 8, (ORDER_BOOK_CT_LEN * 32) as u32)
-            .x25519_pubkey(pubkey)
+            .account(ctx.accounts.buy_order.key(), 8 + 8 + 32 + 1 + 1, 96)
+            .account(ctx.accounts.sell_order.key(), 8 + 8 + 32 + 1 + 1, 96)
             .plaintext_u128(nonce)
-            .encrypted_u64(enc_asset_id)
             .plaintext_u64(current_time)
             .build();
-        queue_computation(
-            ctx.accounts, computation_offset, args,
-            vec![MatchOrdersCallback::callback_ix(computation_offset, &ctx.accounts.mxe_account, &[])?],
-            1, 0, 0,
-        )?;
+        queue_computation(ctx.accounts, computation_offset, args,
+            vec![MatchPairCallback::callback_ix(computation_offset, &ctx.accounts.mxe_account, &[])?],
+            1, 0, 0)?;
         Ok(())
     }
 
-    #[arcium_callback(encrypted_ix = "match_orders")]
-    pub fn match_orders_callback(
-        ctx: Context<MatchOrdersCallback>,
-        output: SignedComputationOutputs<MatchOrdersOutput>,
+    #[arcium_callback(encrypted_ix = "match_pair")]
+    pub fn match_pair_callback(
+        ctx: Context<MatchPairCallback>,
+        output: SignedComputationOutputs<MatchPairOutput>,
     ) -> Result<()> {
         let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(MatchOrdersOutput { field_0 }) => (field_0.field_0, field_0.field_1, field_0.field_2),
+            Ok(MatchPairOutput { field_0 }) => field_0,
             Err(_) => return Err(ErrorCode::AbortedComputation.into()),
         };
-        let (result, buy_idx, sell_idx) = o;
-        emit!(MatchEvent {
-            result: result.ciphertexts[0],
-            nonce: result.nonce.to_le_bytes(),
-            buy_idx,
-            sell_idx,
-        });
+        emit!(MatchEvent { result: o.ciphertexts[0], nonce: o.nonce.to_le_bytes() });
         Ok(())
     }
 
-    pub fn settle_match(
-        ctx: Context<SettleMatch>,
+    /// Past de grootte van een order aan na een (partial) fill.
+    pub fn apply_fill(
+        ctx: Context<ApplyFill>,
         computation_offset: u64,
-        buy_idx:  u64,
-        sell_idx: u64,
-    ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
-        ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
-        let args = ArgBuilder::new()
-            .account(ctx.accounts.order_book_state.key(), 8, (ORDER_BOOK_CT_LEN * 32) as u32)
-            .plaintext_u64(buy_idx)
-            .plaintext_u64(sell_idx)
-            .build();
-        let callback_ix = CallbackInstruction {
-            program_id: ID_CONST,
-            discriminator: instruction::SettleMatchCallback::DISCRIMINATOR.to_vec(),
-            accounts: vec![
-                CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
-                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_SETTLE_MATCH), is_writable: false },
-                CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
-                CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
-                CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.order_book_state.key(), is_writable: true },
-            ],
-        };
-        queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
-        Ok(())
-    }
-
-    #[arcium_callback(encrypted_ix = "settle_match")]
-    pub fn settle_match_callback(
-        ctx: Context<SettleMatchCallback>,
-        output: SignedComputationOutputs<SettleMatchOutput>,
-    ) -> Result<()> {
-        let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(SettleMatchOutput { field_0 }) => field_0,
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
-        };
-        let data = ctx.accounts.order_book_state.to_account_info();
-        let mut bytes = data.try_borrow_mut_data()?;
-        for (i, ct) in o.ciphertexts.iter().enumerate() {
-            let start = 8 + i * 32;
-            bytes[start..start + 32].copy_from_slice(ct);
-        }
-        Ok(())
-    }
-
-    pub fn cancel_trade_order(
-        ctx: Context<CancelTradeOrder>,
-        computation_offset: u64,
-        index: u64,
-    ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
-        require!(index < ORDER_BOOK_MAX_ORDERS as u64, ErrorCode::InvalidOrderIndex);
-        require!(
-            ctx.accounts.order_book_state.owners[index as usize] == ctx.accounts.payer.key(),
-            ErrorCode::NotOrderOwner
-        );
-        ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
-        let args = ArgBuilder::new()
-            .account(ctx.accounts.order_book_state.key(), 8, (ORDER_BOOK_CT_LEN * 32) as u32)
-            .plaintext_u64(index)
-            .build();
-        let callback_ix = CallbackInstruction {
-            program_id: ID_CONST,
-            discriminator: instruction::CancelTradeOrderCallback::DISCRIMINATOR.to_vec(),
-            accounts: vec![
-                CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
-                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_CANCEL_ORDER), is_writable: false },
-                CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
-                CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
-                CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.order_book_state.key(), is_writable: true },
-            ],
-        };
-        queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
-        Ok(())
-    }
-
-    #[arcium_callback(encrypted_ix = "cancel_trade_order")]
-    pub fn cancel_trade_order_callback(
-        ctx: Context<CancelTradeOrderCallback>,
-        output: SignedComputationOutputs<CancelTradeOrderOutput>,
-    ) -> Result<()> {
-        let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(CancelTradeOrderOutput { field_0 }) => field_0,
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
-        };
-        let data = ctx.accounts.order_book_state.to_account_info();
-        let mut bytes = data.try_borrow_mut_data()?;
-        for (i, ct) in o.ciphertexts.iter().enumerate() {
-            let start = 8 + i * 32;
-            bytes[start..start + 32].copy_from_slice(ct);
-        }
-        Ok(())
-    }
-
-
-    // Pool-initialisatie: maakt het PoolState-account aan, initialisator wordt guardian
-    pub fn initialize_pool(ctx: Context<InitializePool>) -> Result<()> {
-        let pool = &mut ctx.accounts.pool;
-        pool.guardian = ctx.accounts.user.key();
-        pool.status = PoolStatus::Active;
-        pool.last_heartbeat_slot = Clock::get()?.slot;
-        msg!("Pool geinitialiseerd, guardian: {}", pool.guardian);
-        Ok(())
-    }
-    // Herstelfunctie: zet Moeras-modus terug naar Active, alleen door de guardian
-    pub fn reactivate_pool(ctx: Context<ReactivatePool>) -> Result<()> {
-        let pool = &mut ctx.accounts.pool;
-        require!(ctx.accounts.signer.key() == pool.guardian, ErrorCode::UnauthorizedGuardian);
-        pool.status = PoolStatus::Active;
-        pool.last_heartbeat_slot = Clock::get()?.slot;
-        msg!("Pool gereactiveerd, trading hervat.");
-        Ok(())
-    }
-    // Heartbeat functie
-    pub fn send_heartbeat(ctx: Context<SendHeartbeat>) -> Result<()> {
-        let pool = &mut ctx.accounts.pool;
-        require!(ctx.accounts.signer.key() == pool.guardian, ErrorCode::UnauthorizedGuardian);
-        pool.last_heartbeat_slot = Clock::get()?.slot;
-        Ok(())
-    }
-
-    // Moeras trigger functie
-    pub fn trigger_moeras(ctx: Context<TriggerMoeras>) -> Result<()> {
-        let pool = &mut ctx.accounts.pool;
-        require!(ctx.accounts.signer.key() == pool.guardian, ErrorCode::UnauthorizedGuardian);
-        pool.status = PoolStatus::Moeras;
-        msg!("🚨 Moeras-modus geactiveerd!");
-        Ok(())
-    }
-    pub fn get_stats(
-        ctx: Context<GetStats>,
-        computation_offset: u64,
+        fill_size: u64,
         pubkey: [u8; 32],
         nonce:  u128,
     ) -> Result<()> {
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .account(ctx.accounts.order_book_state.key(), 8, (ORDER_BOOK_CT_LEN * 32) as u32)
-            .x25519_pubkey(pubkey)
+            .account(ctx.accounts.order_account.key(), 8 + 8 + 32 + 1 + 1, 96)
             .plaintext_u128(nonce)
+            .plaintext_u64(fill_size)
             .build();
-        queue_computation(
-            ctx.accounts, computation_offset, args,
-            vec![GetStatsCallback::callback_ix(computation_offset, &ctx.accounts.mxe_account, &[])?],
-            1, 0, 0,
-        )?;
+        let callback_ix = CallbackInstruction {
+            program_id: ID_CONST,
+            discriminator: instruction::ApplyFillCallback::DISCRIMINATOR.to_vec(),
+            accounts: vec![
+                CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
+                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_APPLY_FILL), is_writable: false },
+                CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
+                CallbackAccount { pubkey: derive_comp_pda!(computation_offset, ctx.accounts.mxe_account), is_writable: false },
+                CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
+                CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
+                CallbackAccount { pubkey: ctx.accounts.order_account.key(), is_writable: true },
+            ],
+        };
+        queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
         Ok(())
     }
 
-    #[arcium_callback(encrypted_ix = "get_stats")]
-    pub fn get_stats_callback(
-        ctx: Context<GetStatsCallback>,
-        output: SignedComputationOutputs<GetStatsOutput>,
+    #[arcium_callback(encrypted_ix = "apply_fill")]
+    pub fn apply_fill_callback(
+        ctx: Context<ApplyFillCallback>,
+        output: SignedComputationOutputs<ApplyFillOutput>,
     ) -> Result<()> {
         let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(GetStatsOutput { field_0 }) => field_0,
+            Ok(ApplyFillOutput { field_0 }) => field_0,
             Err(_) => return Err(ErrorCode::AbortedComputation.into()),
         };
-        emit!(StatsEvent { result: o.ciphertexts[0], nonce: o.nonce.to_le_bytes() });
+        let data = ctx.accounts.order_account.to_account_info();
+        let mut bytes = data.try_borrow_mut_data()?;
+        for (i, ct) in o.ciphertexts.iter().enumerate() {
+            let start = 8 + 8 + 32 + 1 + 1 + i * 32;
+            bytes[start..start + 32].copy_from_slice(ct);
+        }
         Ok(())
     }
 
-    // ============================================================
-    // Escrow-mechanisme voor Trading Darkpool
-    // Koper stort SOL bij een trade; verkoper claimt na levering, of
-    // koper disput binnen de termijn. Disputes worden beslecht via de
-    // Squads-multisig (vault-PDA) via resolve_dispute. Zonder dispute
-    // binnen de termijn mag de verkoper zelf claimen.
-    // ============================================================
-
-    pub fn init_settle_match_comp_def(ctx: Context<InitSettleMatchCompDef>) -> Result<()> {
-        init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: SETTLE_MATCH_URL.to_string(),
-            hash: circuit_hash!("settle_match"),
-        })))?;
+    /// Annuleert een order. Volledig plaintext, geen MPC nodig --
+    /// eigendom en actief-status zijn niet gevoelig.
+    pub fn cancel_order(ctx: Context<CancelOrder>) -> Result<()> {
+        require!(ctx.accounts.order_account.owner == ctx.accounts.payer.key(), ErrorCode::NotOrderOwner);
+        ctx.accounts.order_account.active = false;
         Ok(())
     }
 
@@ -490,58 +352,6 @@ pub mod solana_darkpool {
             Err(_) => return Err(ErrorCode::AbortedComputation.into()),
         };
         emit!(ThresholdCheckedEvent { passes: o.ciphertexts[0], nonce: o.nonce.to_le_bytes() });
-        Ok(())
-    }
-
-    pub fn init_init_order_book_comp_def(ctx: Context<InitInitOrderBookCompDef>) -> Result<()> {
-        init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: INIT_ORDER_BOOK_URL.to_string(),
-            hash: circuit_hash!("init_order_book"),
-        })))?;
-        Ok(())
-    }
-
-    pub fn initialize_order_book(
-        ctx: Context<InitializeOrderBook>,
-        computation_offset: u64,
-    ) -> Result<()> {
-        ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
-        let args = ArgBuilder::new().build();
-        let callback_ix = CallbackInstruction {
-            program_id: ID_CONST,
-            discriminator: instruction::InitOrderBookCallback::DISCRIMINATOR.to_vec(),
-            accounts: vec![
-                CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
-                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_INIT_ORDER_BOOK), is_writable: false },
-                CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
-                CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
-                CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.order_book_state.key(), is_writable: true },
-            ],
-        };
-        queue_computation(
-            ctx.accounts, computation_offset, args,
-            vec![callback_ix],
-            1, 0, 0,
-        )?;
-        Ok(())
-    }
-
-    #[arcium_callback(encrypted_ix = "init_order_book")]
-    pub fn init_order_book_callback(
-        ctx: Context<InitOrderBookCallback>,
-        output: SignedComputationOutputs<InitOrderBookOutput>,
-    ) -> Result<()> {
-        let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(InitOrderBookOutput { field_0 }) => field_0,
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
-        };
-        let data = ctx.accounts.order_book_state.to_account_info();
-        let mut bytes = data.try_borrow_mut_data()?;
-        for (i, ct) in o.ciphertexts.iter().enumerate() {
-            let start = 8 + i * 32;
-            bytes[start..start + 32].copy_from_slice(ct);
-        }
         Ok(())
     }
 
@@ -652,16 +462,81 @@ pub mod solana_darkpool {
     }
 }
 
+#[account]
+pub struct OrderAccount {
+    pub asset_id: u64,
+    pub owner:    Pubkey,
+    pub is_buy:   bool,
+    pub active:   bool,
+    pub ciphertexts: [[u8; 32]; 3], // bid, size, expires_at
+}
+impl OrderAccount {
+    pub const SPACE: usize = 8 + 8 + 32 + 1 + 1 + 3 * 32;
+}
+
+#[init_computation_definition_accounts("place_order", payer)]
+#[derive(Accounts)]
+pub struct InitPlaceOrderCompDef<'info> {
+    #[account(mut)] pub payer: Signer<'info>,
+    #[account(mut, address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
+    #[account(mut)]
+    /// CHECK: not yet initialized.
+    pub comp_def_account: UncheckedAccount<'info>,
+    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
+    /// CHECK: arcium.
+    pub address_lookup_table: UncheckedAccount<'info>,
+    #[account(address = LUT_PROGRAM_ID)]
+    /// CHECK: LUT.
+    pub lut_program: UncheckedAccount<'info>,
+    pub arcium_program: Program<'info, Arcium>,
+    pub system_program: Program<'info, System>,
+}
+
+#[init_computation_definition_accounts("match_pair", payer)]
+#[derive(Accounts)]
+pub struct InitMatchPairCompDef<'info> {
+    #[account(mut)] pub payer: Signer<'info>,
+    #[account(mut, address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
+    #[account(mut)]
+    /// CHECK: not yet initialized.
+    pub comp_def_account: UncheckedAccount<'info>,
+    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
+    /// CHECK: arcium.
+    pub address_lookup_table: UncheckedAccount<'info>,
+    #[account(address = LUT_PROGRAM_ID)]
+    /// CHECK: LUT.
+    pub lut_program: UncheckedAccount<'info>,
+    pub arcium_program: Program<'info, Arcium>,
+    pub system_program: Program<'info, System>,
+}
+
+#[init_computation_definition_accounts("apply_fill", payer)]
+#[derive(Accounts)]
+pub struct InitApplyFillCompDef<'info> {
+    #[account(mut)] pub payer: Signer<'info>,
+    #[account(mut, address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
+    #[account(mut)]
+    /// CHECK: not yet initialized.
+    pub comp_def_account: UncheckedAccount<'info>,
+    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
+    /// CHECK: arcium.
+    pub address_lookup_table: UncheckedAccount<'info>,
+    #[account(address = LUT_PROGRAM_ID)]
+    /// CHECK: LUT.
+    pub lut_program: UncheckedAccount<'info>,
+    pub arcium_program: Program<'info, Arcium>,
+    pub system_program: Program<'info, System>,
+}
+
 #[queue_computation_accounts("place_order", payer)]
 #[derive(Accounts)]
-#[instruction(computation_offset: u64)]
+#[instruction(computation_offset: u64, order_id: u64)]
 pub struct PlaceOrder<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
     #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
     pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
+    #[account(address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
     #[account(mut, address = derive_mempool_pda!(mxe_account))]
     /// CHECK: arcium.
     pub mempool_account: UncheckedAccount<'info>,
@@ -671,17 +546,16 @@ pub struct PlaceOrder<'info> {
     #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
     /// CHECK: arcium.
     pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_PLACE_ORDER))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_PLACE_ORDER_NEW))]
     pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
     #[account(mut, address = derive_cluster_pda!(mxe_account))]
     pub cluster_account: Box<Account<'info, Cluster>>,
     #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
     pub pool_account: Account<'info, FeePool>,
     #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
     pub clock_account: Account<'info, ClockAccount>,
-    #[account(mut, seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
+    #[account(init, payer = payer, space = OrderAccount::SPACE, seeds = [b"order", order_id.to_le_bytes().as_ref()], bump)]
+    pub order_account: Account<'info, OrderAccount>,
     pub system_program: Program<'info, System>,
     pub arcium_program: Program<'info, Arcium>,
 }
@@ -690,10 +564,9 @@ pub struct PlaceOrder<'info> {
 #[derive(Accounts)]
 pub struct PlaceOrderCallback<'info> {
     pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_PLACE_ORDER))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_PLACE_ORDER_NEW))]
     pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Account<'info, MXEAccount>,
+    #[account(address = derive_mxe_pda!())] pub mxe_account: Account<'info, MXEAccount>,
     /// CHECK: arcium.
     pub computation_account: UncheckedAccount<'info>,
     #[account(address = derive_cluster_pda!(mxe_account))]
@@ -701,42 +574,20 @@ pub struct PlaceOrderCallback<'info> {
     #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
     /// CHECK: sysvar.
     pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
-    /// CHECK: alleen public key nodig, om eigenaarschap te registreren.
-    pub owner: UncheckedAccount<'info>,
+    #[account(mut)]
+    /// CHECK: raw-byte-toegang, klein account (geen stack-risico).
+    pub order_account: UncheckedAccount<'info>,
 }
 
-#[init_computation_definition_accounts("place_order", payer)]
-#[derive(Accounts)]
-pub struct InitPlaceOrderCompDef<'info> {
-    #[account(mut)]
-    pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut)]
-    /// CHECK: not initialized yet.
-    pub comp_def_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
-    /// CHECK: arcium.
-    pub address_lookup_table: UncheckedAccount<'info>,
-    #[account(address = LUT_PROGRAM_ID)]
-    /// CHECK: LUT.
-    pub lut_program: UncheckedAccount<'info>,
-    pub arcium_program: Program<'info, Arcium>,
-    pub system_program: Program<'info, System>,
-}
-
-#[queue_computation_accounts("match_orders", payer)]
+#[queue_computation_accounts("match_pair", payer)]
 #[derive(Accounts)]
 #[instruction(computation_offset: u64)]
-pub struct MatchOrders<'info> {
+pub struct MatchPair<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
     #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
     pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
+    #[account(address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
     #[account(mut, address = derive_mempool_pda!(mxe_account))]
     /// CHECK: arcium.
     pub mempool_account: UncheckedAccount<'info>,
@@ -746,29 +597,27 @@ pub struct MatchOrders<'info> {
     #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
     /// CHECK: arcium.
     pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_MATCH_ORDERS))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_MATCH_PAIR))]
     pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
     #[account(mut, address = derive_cluster_pda!(mxe_account))]
     pub cluster_account: Box<Account<'info, Cluster>>,
     #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
     pub pool_account: Account<'info, FeePool>,
     #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
     pub clock_account: Account<'info, ClockAccount>,
-    #[account(seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
+    pub buy_order:  Account<'info, OrderAccount>,
+    pub sell_order: Account<'info, OrderAccount>,
     pub system_program: Program<'info, System>,
     pub arcium_program: Program<'info, Arcium>,
 }
 
-#[callback_accounts("match_orders")]
+#[callback_accounts("match_pair")]
 #[derive(Accounts)]
-pub struct MatchOrdersCallback<'info> {
+pub struct MatchPairCallback<'info> {
     pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_MATCH_ORDERS))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_MATCH_PAIR))]
     pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Account<'info, MXEAccount>,
+    #[account(address = derive_mxe_pda!())] pub mxe_account: Account<'info, MXEAccount>,
     /// CHECK: arcium.
     pub computation_account: UncheckedAccount<'info>,
     #[account(address = derive_cluster_pda!(mxe_account))]
@@ -778,36 +627,15 @@ pub struct MatchOrdersCallback<'info> {
     pub instructions_sysvar: UncheckedAccount<'info>,
 }
 
-#[init_computation_definition_accounts("match_orders", payer)]
-#[derive(Accounts)]
-pub struct InitMatchOrdersCompDef<'info> {
-    #[account(mut)]
-    pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut)]
-    /// CHECK: not initialized yet.
-    pub comp_def_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
-    /// CHECK: arcium.
-    pub address_lookup_table: UncheckedAccount<'info>,
-    #[account(address = LUT_PROGRAM_ID)]
-    /// CHECK: LUT.
-    pub lut_program: UncheckedAccount<'info>,
-    pub arcium_program: Program<'info, Arcium>,
-    pub system_program: Program<'info, System>,
-}
-
-#[queue_computation_accounts("cancel_trade_order", payer)]
+#[queue_computation_accounts("apply_fill", payer)]
 #[derive(Accounts)]
 #[instruction(computation_offset: u64)]
-pub struct CancelTradeOrder<'info> {
+pub struct ApplyFill<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
     #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
     pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
+    #[account(address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
     #[account(mut, address = derive_mempool_pda!(mxe_account))]
     /// CHECK: arcium.
     pub mempool_account: UncheckedAccount<'info>,
@@ -817,153 +645,7 @@ pub struct CancelTradeOrder<'info> {
     #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
     /// CHECK: arcium.
     pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_CANCEL_ORDER))]
-    pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
-    #[account(mut, address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Box<Account<'info, Cluster>>,
-    #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
-    pub pool_account: Account<'info, FeePool>,
-    #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
-    pub clock_account: Account<'info, ClockAccount>,
-    #[account(mut, seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
-    pub system_program: Program<'info, System>,
-    pub arcium_program: Program<'info, Arcium>,
-}
-
-#[callback_accounts("cancel_trade_order")]
-#[derive(Accounts)]
-pub struct CancelTradeOrderCallback<'info> {
-    pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_CANCEL_ORDER))]
-    pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Account<'info, MXEAccount>,
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Account<'info, Cluster>,
-    #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
-    /// CHECK: sysvar.
-    pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
-}
-
-#[init_computation_definition_accounts("cancel_trade_order", payer)]
-#[derive(Accounts)]
-pub struct InitCancelTradeOrderCompDef<'info> {
-    #[account(mut)]
-    pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut)]
-    /// CHECK: not initialized yet.
-    pub comp_def_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
-    /// CHECK: arcium.
-    pub address_lookup_table: UncheckedAccount<'info>,
-    #[account(address = LUT_PROGRAM_ID)]
-    /// CHECK: LUT.
-    pub lut_program: UncheckedAccount<'info>,
-    pub arcium_program: Program<'info, Arcium>,
-    pub system_program: Program<'info, System>,
-}
-
-#[queue_computation_accounts("settle_match", payer)]
-#[derive(Accounts)]
-#[instruction(computation_offset: u64)]
-pub struct SettleMatch<'info> {
-    #[account(mut)]
-    pub payer: Signer<'info>,
-    #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
-    pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut, address = derive_mempool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub mempool_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_execpool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub executing_pool: UncheckedAccount<'info>,
-    #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_SETTLE_MATCH))]
-    pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
-    #[account(mut, address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Box<Account<'info, Cluster>>,
-    #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
-    pub pool_account: Account<'info, FeePool>,
-    #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
-    pub clock_account: Account<'info, ClockAccount>,
-    #[account(mut, seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
-    pub system_program: Program<'info, System>,
-    pub arcium_program: Program<'info, Arcium>,
-}
-
-#[callback_accounts("settle_match")]
-#[derive(Accounts)]
-pub struct SettleMatchCallback<'info> {
-    pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_SETTLE_MATCH))]
-    pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Account<'info, MXEAccount>,
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Account<'info, Cluster>,
-    #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
-    /// CHECK: sysvar.
-    pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
-}
-
-#[init_computation_definition_accounts("settle_match", payer)]
-#[derive(Accounts)]
-pub struct InitSettleMatchCompDef<'info> {
-    #[account(mut)]
-    pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut)]
-    /// CHECK: not initialized yet.
-    pub comp_def_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
-    /// CHECK: arcium.
-    pub address_lookup_table: UncheckedAccount<'info>,
-    #[account(address = LUT_PROGRAM_ID)]
-    /// CHECK: LUT.
-    pub lut_program: UncheckedAccount<'info>,
-    pub arcium_program: Program<'info, Arcium>,
-    pub system_program: Program<'info, System>,
-}
-
-#[queue_computation_accounts("get_stats", payer)]
-#[derive(Accounts)]
-#[instruction(computation_offset: u64)]
-pub struct GetStats<'info> {
-    #[account(mut)]
-    pub payer: Signer<'info>,
-    #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
-    pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut, address = derive_mempool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub mempool_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_execpool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub executing_pool: UncheckedAccount<'info>,
-    #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_GET_STATS))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_APPLY_FILL))]
     pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
     #[account(mut, address = derive_cluster_pda!(mxe_account))]
     pub cluster_account: Box<Account<'info, Cluster>>,
@@ -971,20 +653,19 @@ pub struct GetStats<'info> {
     pub pool_account: Account<'info, FeePool>,
     #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
     pub clock_account: Account<'info, ClockAccount>,
-    #[account(seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
+    #[account(mut)]
+    pub order_account: Account<'info, OrderAccount>,
     pub system_program: Program<'info, System>,
     pub arcium_program: Program<'info, Arcium>,
 }
 
-#[callback_accounts("get_stats")]
+#[callback_accounts("apply_fill")]
 #[derive(Accounts)]
-pub struct GetStatsCallback<'info> {
+pub struct ApplyFillCallback<'info> {
     pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_GET_STATS))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_APPLY_FILL))]
     pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Account<'info, MXEAccount>,
+    #[account(address = derive_mxe_pda!())] pub mxe_account: Account<'info, MXEAccount>,
     /// CHECK: arcium.
     pub computation_account: UncheckedAccount<'info>,
     #[account(address = derive_cluster_pda!(mxe_account))]
@@ -992,26 +673,16 @@ pub struct GetStatsCallback<'info> {
     #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
     /// CHECK: sysvar.
     pub instructions_sysvar: UncheckedAccount<'info>,
+    #[account(mut)]
+    /// CHECK: raw-byte-toegang, klein account.
+    pub order_account: UncheckedAccount<'info>,
 }
 
-#[init_computation_definition_accounts("get_stats", payer)]
 #[derive(Accounts)]
-pub struct InitGetStatsCompDef<'info> {
-    #[account(mut)]
+pub struct CancelOrder<'info> {
     pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
     #[account(mut)]
-    /// CHECK: not initialized yet.
-    pub comp_def_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
-    /// CHECK: arcium.
-    pub address_lookup_table: UncheckedAccount<'info>,
-    #[account(address = LUT_PROGRAM_ID)]
-    /// CHECK: LUT.
-    pub lut_program: UncheckedAccount<'info>,
-    pub arcium_program: Program<'info, Arcium>,
-    pub system_program: Program<'info, System>,
+    pub order_account: Account<'info, OrderAccount>,
 }
 
 #[init_computation_definition_accounts("update_reputation", payer)]
@@ -1142,88 +813,8 @@ pub struct CheckThresholdCallback<'info> {
     pub instructions_sysvar: UncheckedAccount<'info>,
 }
 
-pub const ORDER_BOOK_CT_LEN: usize = 6001; // 1000 orders x 6 ciphertext-elementen/order (asset_id/bid/size/is_buy/active/expires_at) (empirisch herbevestigd na herontwerp: owner niet meer versleuteld) + 1 voor count
-pub const ORDER_BOOK_MAX_ORDERS: usize = 1000;
-
-#[account]
-pub struct OrderBookState {
-    pub ciphertexts: [[u8; 32]; ORDER_BOOK_CT_LEN],
-    pub owners: [Pubkey; ORDER_BOOK_MAX_ORDERS], // plaintext, parallel geindexeerd -- eigenaarschap is niet gevoelig
-}
-impl OrderBookState {
-    pub const SPACE: usize = 8 + ORDER_BOOK_CT_LEN * 32 + ORDER_BOOK_MAX_ORDERS * 32;
-}
-
-#[init_computation_definition_accounts("init_order_book", payer)]
-#[derive(Accounts)]
-pub struct InitInitOrderBookCompDef<'info> {
-    #[account(mut)] pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut)]
-    /// CHECK: not yet initialized.
-    pub comp_def_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
-    /// CHECK: arcium.
-    pub address_lookup_table: UncheckedAccount<'info>,
-    #[account(address = LUT_PROGRAM_ID)]
-    /// CHECK: LUT.
-    pub lut_program: UncheckedAccount<'info>,
-    pub arcium_program: Program<'info, Arcium>,
-    pub system_program: Program<'info, System>,
-}
-
-#[queue_computation_accounts("init_order_book", payer)]
-#[derive(Accounts)]
-#[instruction(computation_offset: u64)]
-pub struct InitializeOrderBook<'info> {
-    #[account(mut)] pub payer: Signer<'info>,
-    #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
-    pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut, address = derive_mempool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub mempool_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_execpool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub executing_pool: UncheckedAccount<'info>,
-    #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_INIT_ORDER_BOOK))]
-    pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    #[account(mut, address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Box<Account<'info, Cluster>>,
-    #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
-    pub pool_account: Account<'info, FeePool>,
-    #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
-    pub clock_account: Account<'info, ClockAccount>,
-    #[account(init, payer = payer, space = OrderBookState::SPACE, seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
-    pub system_program: Program<'info, System>,
-    pub arcium_program: Program<'info, Arcium>,
-}
-
-#[callback_accounts("init_order_book")]
-#[derive(Accounts)]
-pub struct InitOrderBookCallback<'info> {
-    pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_INIT_ORDER_BOOK))]
-    pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Account<'info, MXEAccount>,
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Account<'info, Cluster>,
-    #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
-    /// CHECK: sysvar.
-    pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"order_book"], bump)]
-    pub order_book_state: Box<Account<'info, OrderBookState>>,
-}
-
-#[event] pub struct OrderPlacedEvent    { pub placed_index: u64, pub nonce: [u8; 16] }
-#[event] pub struct MatchEvent          { pub result: [u8; 32], pub nonce: [u8; 16], pub buy_idx: u64, pub sell_idx: u64 }
+#[event] pub struct OrderPlacedEvent    { pub order_account: Pubkey, pub nonce: [u8; 16] }
+#[event] pub struct MatchEvent          { pub result: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct OrderCancelledEvent { pub result: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct StatsEvent          { pub result: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct ReputationUpdatedEvent { pub completed_trades: [u8; 32], pub disputes_lost: [u8; 32], pub score: [u8; 32], pub nonce: [u8; 16] }

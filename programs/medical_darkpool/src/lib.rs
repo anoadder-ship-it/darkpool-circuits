@@ -4,18 +4,14 @@ use arcium_macros::circuit_hash;
 use arcium_client::idl::arcium::types::{OffChainCircuitSource, CircuitSource, CallbackAccount, CallbackInstruction};
 
 const COMP_DEF_OFFSET_REGISTER: u32 = comp_def_offset("register_dataset");
-const COMP_DEF_OFFSET_SEARCH:   u32 = comp_def_offset("search_datasets");
-const COMP_DEF_OFFSET_INIT_REGISTRY: u32 = comp_def_offset("init_registry");
-const COMP_DEF_OFFSET_REMOVE:   u32 = comp_def_offset("remove_dataset");
+const COMP_DEF_OFFSET_CHECK_COMPAT: u32 = comp_def_offset("check_compatibility");
 const COMP_DEF_OFFSET_UPDATE_REPUTATION: u32 = comp_def_offset("update_reputation");
 const COMP_DEF_OFFSET_CHECK_THRESHOLD:   u32 = comp_def_offset("check_threshold");
 
-declare_id!("CZQBaJFJnGA2pyEnrfxCmsUewcHJLDGHgzrcVjomzDD4");
+declare_id!("5wEVER7Xxtxs9mTpMG5EyP9ybrzGdkQM9pgBTLEeoj9x");
 
-const REGISTER_URL:  &str = "https://github.com/anoadder-ship-it/medical-circuits/releases/download/v0.3.0/register_dataset.arcis";
-const SEARCH_URL:    &str = "https://github.com/anoadder-ship-it/medical-circuits/releases/download/v0.3.0/search_datasets.arcis";
-const INIT_REGISTRY_URL: &str = "https://github.com/anoadder-ship-it/medical-circuits/releases/download/v0.3.0/init_registry.arcis";
-const REMOVE_URL:    &str = "https://github.com/anoadder-ship-it/medical-circuits/releases/download/v0.3.0/remove_dataset.arcis";
+const REGISTER_URL:  &str = "https://github.com/anoadder-ship-it/medical-circuits/releases/download/v0.4.0/register_dataset.arcis";
+const CHECK_COMPAT_URL: &str = "https://github.com/anoadder-ship-it/medical-circuits/releases/download/v0.4.0/check_compatibility.arcis";
 const UPDATE_REPUTATION_URL: &str = "https://github.com/anoadder-ship-it/medical-circuits/releases/download/v0.2.0/update_reputation.arcis";
 const CHECK_THRESHOLD_URL:   &str = "https://github.com/anoadder-ship-it/medical-circuits/releases/download/v0.2.0/check_threshold.arcis";
 
@@ -31,88 +27,37 @@ pub mod medical_darkpool {
         Ok(())
     }
 
-    pub fn init_search_comp_def(ctx: Context<InitSearchCompDef>) -> Result<()> {
+    pub fn init_check_compat_comp_def(ctx: Context<InitCheckCompatCompDef>) -> Result<()> {
         init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: SEARCH_URL.to_string(),
-            hash: circuit_hash!("search_datasets"),
+            source: CHECK_COMPAT_URL.to_string(),
+            hash: circuit_hash!("check_compatibility"),
         })))?;
-        Ok(())
-    }
-
-    pub fn init_init_registry_comp_def(ctx: Context<InitInitRegistryCompDef>) -> Result<()> {
-        init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: INIT_REGISTRY_URL.to_string(),
-            hash: circuit_hash!("init_registry"),
-        })))?;
-        Ok(())
-    }
-
-    /// Eenmalig: maakt het (grote, versleutelde, MXE-eigendom)
-    /// register-account aan en vult het met een leeg register.
-    pub fn initialize_registry(
-        ctx: Context<InitializeRegistry>,
-        computation_offset: u64,
-    ) -> Result<()> {
-        ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
-        let args = ArgBuilder::new().build();
-        let callback_ix = CallbackInstruction {
-            program_id: ID_CONST,
-            discriminator: instruction::InitRegistryCallback::DISCRIMINATOR.to_vec(),
-            accounts: vec![
-                CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
-                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_INIT_REGISTRY), is_writable: false },
-                CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
-                CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
-                CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.registry_state.key(), is_writable: true },
-            ],
-        };
-        queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
-        Ok(())
-    }
-
-    #[arcium_callback(encrypted_ix = "init_registry")]
-    pub fn init_registry_callback(
-        ctx: Context<InitRegistryCallback>,
-        output: SignedComputationOutputs<InitRegistryOutput>,
-    ) -> Result<()> {
-        let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(InitRegistryOutput { field_0 }) => field_0,
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
-        };
-        let data = ctx.accounts.registry_state.to_account_info();
-        let mut bytes = data.try_borrow_mut_data()?;
-        for (i, ct) in o.ciphertexts.iter().enumerate() {
-            let start = 8 + i * 32;
-            bytes[start..start + 32].copy_from_slice(ct);
-        }
         Ok(())
     }
 
     pub fn register_dataset(
         ctx: Context<RegisterDataset>,
         computation_offset: u64,
-        enc_disease:    [u8; 32],
-        enc_samples:    [u8; 32],
-        enc_age:        [u8; 32],
-        enc_gender:     [u8; 32],
-        enc_modality:   [u8; 32],
-        enc_expires_at: [u8; 32],
+        dataset_id:        u64,
+        disease_code:      u64,
+        enc_sample_count:  [u8; 32],
+        enc_age_mean:      [u8; 32],
+        enc_gender_female: [u8; 32],
+        enc_data_modality: [u8; 32],
         pubkey: [u8; 32],
         nonce:  u128,
     ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
+        ctx.accounts.dataset_account.disease_code = disease_code;
+        ctx.accounts.dataset_account.owner        = ctx.accounts.payer.key();
+        ctx.accounts.dataset_account.active       = true;
+
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .account(ctx.accounts.registry_state.key(), 8, (REGISTRY_CT_LEN * 32) as u32)
-            .x25519_pubkey(pubkey)
             .plaintext_u128(nonce)
-            .encrypted_u64(enc_disease)
-            .encrypted_u64(enc_samples)
-            .encrypted_u64(enc_age)
-            .encrypted_u64(enc_gender)
-            .encrypted_u64(enc_modality)
-            .encrypted_u64(enc_expires_at)
+            .encrypted_u64(enc_sample_count)
+            .encrypted_u64(enc_age_mean)
+            .encrypted_u64(enc_gender_female)
+            .encrypted_u64(enc_data_modality)
             .build();
         let callback_ix = CallbackInstruction {
             program_id: ID_CONST,
@@ -121,10 +66,10 @@ pub mod medical_darkpool {
                 CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
                 CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_REGISTER), is_writable: false },
                 CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
+                CallbackAccount { pubkey: derive_comp_pda!(computation_offset, ctx.accounts.mxe_account), is_writable: false },
                 CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
                 CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.registry_state.key(), is_writable: true },
-                CallbackAccount { pubkey: ctx.accounts.payer.key(), is_writable: false },
+                CallbackAccount { pubkey: ctx.accounts.dataset_account.key(), is_writable: true },
             ],
         };
         queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
@@ -137,135 +82,62 @@ pub mod medical_darkpool {
         output: SignedComputationOutputs<RegisterDatasetOutput>,
     ) -> Result<()> {
         let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(RegisterDatasetOutput { field_0 }) => (field_0.field_0, field_0.field_1),
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
+            Ok(RegisterDatasetOutput { field_0 }) => field_0,
+            Err(e) => return Err(e),
         };
-        let (reg, placed_index) = o;
-        {
-            let data = ctx.accounts.registry_state.to_account_info();
-            let mut bytes = data.try_borrow_mut_data()?;
-            for (i, ct) in reg.ciphertexts.iter().enumerate() {
-                let start = 8 + i * 32;
-                bytes[start..start + 32].copy_from_slice(ct);
-            }
-            if placed_index < REGISTRY_MAX_DATASETS as u64 {
-                let owners_start = 8 + REGISTRY_CT_LEN * 32 + (placed_index as usize) * 32;
-                bytes[owners_start..owners_start + 32].copy_from_slice(&ctx.accounts.owner.key().to_bytes());
-            }
-        }
-        emit!(DatasetRegisteredEvent { placed_index, nonce: reg.nonce.to_le_bytes() });
-        Ok(())
-    }
-
-    /// Doorzoekt het hele register op de best passende dataset (O(n),
-    /// score-prioriteit, verlopen datasets overgeslagen). Onthult de index.
-    pub fn search_datasets(
-        ctx: Context<SearchDatasets>,
-        computation_offset: u64,
-        enc_q_disease:     [u8; 32],
-        enc_q_min_samples: [u8; 32],
-        enc_q_age_min:     [u8; 32],
-        enc_q_age_max:     [u8; 32],
-        enc_q_modality:    [u8; 32],
-        current_time: u64,
-        pubkey: [u8; 32],
-        nonce:  u128,
-    ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
-        ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
-        let args = ArgBuilder::new()
-            .account(ctx.accounts.registry_state.key(), 8, (REGISTRY_CT_LEN * 32) as u32)
-            .x25519_pubkey(pubkey)
-            .plaintext_u128(nonce)
-            .encrypted_u64(enc_q_disease)
-            .encrypted_u64(enc_q_min_samples)
-            .encrypted_u64(enc_q_age_min)
-            .encrypted_u64(enc_q_age_max)
-            .encrypted_u64(enc_q_modality)
-            .plaintext_u64(current_time)
-            .build();
-        queue_computation(ctx.accounts, computation_offset, args,
-            vec![SearchDatasetsCallback::callback_ix(computation_offset, &ctx.accounts.mxe_account, &[])?],
-            1, 0, 0)?;
-        Ok(())
-    }
-
-    #[arcium_callback(encrypted_ix = "search_datasets")]
-    pub fn search_datasets_callback(
-        ctx: Context<SearchDatasetsCallback>,
-        output: SignedComputationOutputs<SearchDatasetsOutput>,
-    ) -> Result<()> {
-        let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(SearchDatasetsOutput { field_0 }) => (field_0.field_0, field_0.field_1),
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
-        };
-        let (result, best_idx) = o;
-        emit!(DatasetSearchEvent {
-            best_score: result.ciphertexts[0],
-            found:      result.ciphertexts[1],
-            nonce:      result.nonce.to_le_bytes(),
-            best_idx,
-        });
-        Ok(())
-    }
-
-    /// Verwijdert de dataset op de gegeven index. Eigendom wordt on-chain
-    /// gecontroleerd via het plaintext owners-array.
-    pub fn remove_dataset(
-        ctx: Context<RemoveDataset>,
-        computation_offset: u64,
-        index: u64,
-    ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
-        require!(index < REGISTRY_MAX_DATASETS as u64, ErrorCode::InvalidDatasetIndex);
-        require!(
-            ctx.accounts.registry_state.owners[index as usize] == ctx.accounts.payer.key(),
-            ErrorCode::NotDatasetOwner
-        );
-        ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
-        let args = ArgBuilder::new()
-            .account(ctx.accounts.registry_state.key(), 8, (REGISTRY_CT_LEN * 32) as u32)
-            .plaintext_u64(index)
-            .build();
-        let callback_ix = CallbackInstruction {
-            program_id: ID_CONST,
-            discriminator: instruction::RemoveDatasetCallback::DISCRIMINATOR.to_vec(),
-            accounts: vec![
-                CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
-                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_REMOVE), is_writable: false },
-                CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
-                CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
-                CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.registry_state.key(), is_writable: true },
-            ],
-        };
-        queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
-        Ok(())
-    }
-
-    #[arcium_callback(encrypted_ix = "remove_dataset")]
-    pub fn remove_dataset_callback(
-        ctx: Context<RemoveDatasetCallback>,
-        output: SignedComputationOutputs<RemoveDatasetOutput>,
-    ) -> Result<()> {
-        let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(RemoveDatasetOutput { field_0 }) => field_0,
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
-        };
-        let data = ctx.accounts.registry_state.to_account_info();
+        let data = ctx.accounts.dataset_account.to_account_info();
         let mut bytes = data.try_borrow_mut_data()?;
         for (i, ct) in o.ciphertexts.iter().enumerate() {
-            let start = 8 + i * 32;
+            let start = 8 + 8 + 32 + 1 + i * 32;
             bytes[start..start + 32].copy_from_slice(ct);
         }
         Ok(())
     }
 
-    pub fn init_remove_comp_def(ctx: Context<InitRemoveCompDef>) -> Result<()> {
-        init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: REMOVE_URL.to_string(),
-            hash: circuit_hash!("remove_dataset"),
-        })))?;
+    pub fn check_compatibility(
+        ctx: Context<CheckCompatibility>,
+        computation_offset: u64,
+        enc_min_samples: [u8; 32],
+        enc_age_min:     [u8; 32],
+        enc_age_max:     [u8; 32],
+        enc_modality:    [u8; 32],
+        pubkey: [u8; 32],
+        nonce:  u128,
+    ) -> Result<()> {
+        ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
+        let args = ArgBuilder::new()
+            .account(ctx.accounts.dataset_account.key(), 8 + 8 + 32 + 1, 128)
+            .x25519_pubkey(pubkey)
+            .plaintext_u128(nonce)
+            .encrypted_u64(enc_min_samples)
+            .encrypted_u64(enc_age_min)
+            .encrypted_u64(enc_age_max)
+            .encrypted_u64(enc_modality)
+            .build();
+        queue_computation(
+            ctx.accounts, computation_offset, args,
+            vec![CheckCompatibilityCallback::callback_ix(computation_offset, &ctx.accounts.mxe_account, &[])?],
+            1, 0, 0,
+        )?;
+        Ok(())
+    }
+
+    #[arcium_callback(encrypted_ix = "check_compatibility")]
+    pub fn check_compatibility_callback(
+        ctx: Context<CheckCompatibilityCallback>,
+        output: SignedComputationOutputs<CheckCompatibilityOutput>,
+    ) -> Result<()> {
+        let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
+            Ok(CheckCompatibilityOutput { field_0 }) => field_0,
+            Err(e) => return Err(e),
+        };
+        emit!(CompatibilityEvent { compatible: o.ciphertexts[0], score: o.ciphertexts[1], nonce: o.nonce.to_le_bytes() });
+        Ok(())
+    }
+
+    pub fn remove_dataset(ctx: Context<RemoveDataset>) -> Result<()> {
+        require!(ctx.accounts.dataset_account.owner == ctx.accounts.payer.key(), ErrorCode::NotDatasetOwner);
+        ctx.accounts.dataset_account.active = false;
         Ok(())
     }
 
@@ -519,87 +391,6 @@ pub enum PoolStatus {
     Moeras,
 }
 // PoolState account
-#[init_computation_definition_accounts("remove_dataset", payer)]
-#[derive(Accounts)]
-pub struct InitRemoveCompDef<'info> {
-    #[account(mut)] pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut)]
-    /// CHECK: not yet initialized.
-    pub comp_def_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
-    /// CHECK: arcium.
-    pub address_lookup_table: UncheckedAccount<'info>,
-    #[account(address = LUT_PROGRAM_ID)]
-    /// CHECK: LUT.
-    pub lut_program: UncheckedAccount<'info>,
-    pub arcium_program: Program<'info, Arcium>,
-    pub system_program: Program<'info, System>,
-}
-
-pub const REGISTRY_CT_LEN: usize = 3501; // 500 datasets x 7 ciphertext-elementen + 1 voor count
-pub const REGISTRY_MAX_DATASETS: usize = 500;
-
-#[account]
-pub struct RegistryState {
-    pub ciphertexts: [[u8; 32]; REGISTRY_CT_LEN],
-    pub owners: [Pubkey; REGISTRY_MAX_DATASETS],
-}
-impl RegistryState {
-    pub const SPACE: usize = 8 + REGISTRY_CT_LEN * 32 + REGISTRY_MAX_DATASETS * 32;
-}
-
-#[queue_computation_accounts("init_registry", payer)]
-#[derive(Accounts)]
-#[instruction(computation_offset: u64)]
-pub struct InitializeRegistry<'info> {
-    #[account(mut)] pub payer: Signer<'info>,
-    #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
-    pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut, address = derive_mempool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub mempool_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_execpool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub executing_pool: UncheckedAccount<'info>,
-    #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_INIT_REGISTRY))]
-    pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    #[account(mut, address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Box<Account<'info, Cluster>>,
-    #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
-    pub pool_account: Account<'info, FeePool>,
-    #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
-    pub clock_account: Account<'info, ClockAccount>,
-    #[account(init, payer = payer, space = RegistryState::SPACE, seeds = [b"registry"], bump)]
-    pub registry_state: Box<Account<'info, RegistryState>>,
-    pub system_program: Program<'info, System>,
-    pub arcium_program: Program<'info, Arcium>,
-}
-
-#[callback_accounts("init_registry")]
-#[derive(Accounts)]
-pub struct InitRegistryCallback<'info> {
-    pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_INIT_REGISTRY))]
-    pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Account<'info, MXEAccount>,
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Account<'info, Cluster>,
-    #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
-    /// CHECK: sysvar.
-    pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"registry"], bump)]
-    pub registry_state: Box<Account<'info, RegistryState>>,
-}
-
 #[account]
 pub struct PoolState {
     pub guardian: Pubkey,
@@ -637,9 +428,22 @@ pub struct InitializePool<'info> {
     pub system_program: Program<'info, System>,
 }
 
+pub const DATASET_CT_LEN: usize = 4;
+
+#[account]
+pub struct DatasetAccount {
+    pub disease_code: u64,
+    pub owner:        Pubkey,
+    pub active:        bool,
+    pub ciphertexts:   [[u8; 32]; DATASET_CT_LEN],
+}
+impl DatasetAccount {
+    pub const SPACE: usize = 8 + 8 + 32 + 1 + DATASET_CT_LEN * 32;
+}
+
 #[queue_computation_accounts("register_dataset", payer)]
 #[derive(Accounts)]
-#[instruction(computation_offset: u64)]
+#[instruction(computation_offset: u64, dataset_id: u64)]
 pub struct RegisterDataset<'info> {
     #[account(mut)] pub payer: Signer<'info>,
     #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
@@ -656,15 +460,14 @@ pub struct RegisterDataset<'info> {
     pub computation_account: UncheckedAccount<'info>,
     #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_REGISTER))]
     pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
     #[account(mut, address = derive_cluster_pda!(mxe_account))]
     pub cluster_account: Box<Account<'info, Cluster>>,
     #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
     pub pool_account: Account<'info, FeePool>,
     #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
     pub clock_account: Account<'info, ClockAccount>,
-    #[account(mut, seeds = [b"registry"], bump)]
-    pub registry_state: Box<Account<'info, RegistryState>>,
+    #[account(init, payer = payer, space = DatasetAccount::SPACE, seeds = [b"dataset", dataset_id.to_le_bytes().as_ref()], bump)]
+    pub dataset_account: Account<'info, DatasetAccount>,
     pub system_program: Program<'info, System>,
     pub arcium_program: Program<'info, Arcium>,
 }
@@ -683,10 +486,9 @@ pub struct RegisterDatasetCallback<'info> {
     #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
     /// CHECK: sysvar.
     pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"registry"], bump)]
-    pub registry_state: Box<Account<'info, RegistryState>>,
-    /// CHECK: alleen public key nodig, om eigenaarschap te registreren.
-    pub owner: UncheckedAccount<'info>,
+    #[account(mut)]
+    /// CHECK: raw-byte-toegang, klein account.
+    pub dataset_account: UncheckedAccount<'info>,
 }
 
 #[init_computation_definition_accounts("register_dataset", payer)]
@@ -708,10 +510,10 @@ pub struct InitRegisterCompDef<'info> {
     pub system_program: Program<'info, System>,
 }
 
-#[queue_computation_accounts("search_datasets", payer)]
+#[queue_computation_accounts("check_compatibility", payer)]
 #[derive(Accounts)]
 #[instruction(computation_offset: u64)]
-pub struct SearchDatasets<'info> {
+pub struct CheckCompatibility<'info> {
     #[account(mut)] pub payer: Signer<'info>,
     #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
     pub sign_pda_account: Account<'info, ArciumSignerAccount>,
@@ -725,26 +527,24 @@ pub struct SearchDatasets<'info> {
     #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
     /// CHECK: arcium.
     pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_SEARCH))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_CHECK_COMPAT))]
     pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
     #[account(mut, address = derive_cluster_pda!(mxe_account))]
     pub cluster_account: Box<Account<'info, Cluster>>,
     #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
     pub pool_account: Account<'info, FeePool>,
     #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
     pub clock_account: Account<'info, ClockAccount>,
+    pub dataset_account: Account<'info, DatasetAccount>,
     pub system_program: Program<'info, System>,
-        #[account(seeds = [b"registry"], bump)]
-    pub registry_state: Box<Account<'info, RegistryState>>,
     pub arcium_program: Program<'info, Arcium>,
 }
 
-#[callback_accounts("search_datasets")]
+#[callback_accounts("check_compatibility")]
 #[derive(Accounts)]
-pub struct SearchDatasetsCallback<'info> {
+pub struct CheckCompatibilityCallback<'info> {
     pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_SEARCH))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_CHECK_COMPAT))]
     pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
     #[account(address = derive_mxe_pda!())] pub mxe_account: Account<'info, MXEAccount>,
     /// CHECK: arcium.
@@ -756,9 +556,9 @@ pub struct SearchDatasetsCallback<'info> {
     pub instructions_sysvar: UncheckedAccount<'info>,
 }
 
-#[init_computation_definition_accounts("search_datasets", payer)]
+#[init_computation_definition_accounts("check_compatibility", payer)]
 #[derive(Accounts)]
-pub struct InitSearchCompDef<'info> {
+pub struct InitCheckCompatCompDef<'info> {
     #[account(mut)] pub payer: Signer<'info>,
     #[account(mut, address = derive_mxe_pda!())]
     pub mxe_account: Box<Account<'info, MXEAccount>>,
@@ -775,74 +575,13 @@ pub struct InitSearchCompDef<'info> {
     pub system_program: Program<'info, System>,
 }
 
-#[queue_computation_accounts("remove_dataset", payer)]
 #[derive(Accounts)]
-#[instruction(computation_offset: u64)]
 pub struct RemoveDataset<'info> {
-    #[account(mut)] pub payer: Signer<'info>,
-    #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
-    pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut, address = derive_mempool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub mempool_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_execpool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub executing_pool: UncheckedAccount<'info>,
-    #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_REMOVE))]
-    pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    #[account(mut, address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Box<Account<'info, Cluster>>,
-    #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
-    pub pool_account: Account<'info, FeePool>,
-    #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
-    pub clock_account: Account<'info, ClockAccount>,
-    pub system_program: Program<'info, System>,
-        pub moeras_pool: Account<'info, PoolState>,
-    #[account(mut, seeds = [b"registry"], bump)]
-    pub registry_state: Box<Account<'info, RegistryState>>,
-    pub arcium_program: Program<'info, Arcium>,
-}
-
-#[callback_accounts("remove_dataset")]
-#[derive(Accounts)]
-pub struct RemoveDatasetCallback<'info> {
-    pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_REMOVE))]
-    pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())] pub mxe_account: Account<'info, MXEAccount>,
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Account<'info, Cluster>,
-    #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
-    /// CHECK: sysvar.
-    pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"registry"], bump)]
-    pub registry_state: Box<Account<'info, RegistryState>>,
-}
-
-#[init_computation_definition_accounts("init_registry", payer)]
-#[derive(Accounts)]
-pub struct InitInitRegistryCompDef<'info> {
-    #[account(mut)] pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())]
-    pub mxe_account: Box<Account<'info, MXEAccount>>,
+    pub payer: Signer<'info>,
     #[account(mut)]
-    /// CHECK: not yet initialized.
-    pub comp_def_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_mxe_lut_pda!(mxe_account.lut_offset_slot))]
-    /// CHECK: arcium.
-    pub address_lookup_table: UncheckedAccount<'info>,
-    #[account(address = LUT_PROGRAM_ID)]
-    /// CHECK: LUT.
-    pub lut_program: UncheckedAccount<'info>,
-    pub arcium_program: Program<'info, Arcium>,
-    pub system_program: Program<'info, System>,
+    pub dataset_account: Account<'info, DatasetAccount>,
 }
+
 
 #[init_computation_definition_accounts("update_reputation", payer)]
 #[derive(Accounts)]
@@ -972,6 +711,7 @@ pub struct CheckThresholdCallback<'info> {
     pub instructions_sysvar: UncheckedAccount<'info>,
 }
 
+#[event] pub struct CompatibilityEvent { pub compatible: [u8; 32], pub score: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct DatasetRegisteredEvent { pub placed_index: u64, pub nonce: [u8; 16] }
 #[event] pub struct DatasetSearchEvent { pub best_score: [u8; 32], pub found: [u8; 32], pub nonce: [u8; 16], pub best_idx: u64 }
 #[event] pub struct GradientAggregatedEvent { pub result: [u8; 32], pub nonce: [u8; 16] }
