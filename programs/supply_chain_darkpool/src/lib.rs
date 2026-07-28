@@ -4,22 +4,16 @@ use arcium_macros::circuit_hash;
 use arcium_client::idl::arcium::types::{OffChainCircuitSource, CircuitSource, CallbackAccount, CallbackInstruction};
 
 const COMP_DEF_OFFSET_REGISTER_SUPPLY: u32 = comp_def_offset("register_supply");
-const COMP_DEF_OFFSET_MATCH_SUPPLY:    u32 = comp_def_offset("match_supply");
-const COMP_DEF_OFFSET_INIT_BOOK:  u32 = comp_def_offset("init_supply_book");
-const COMP_DEF_OFFSET_SETTLE:     u32 = comp_def_offset("settle_supply");
-const COMP_DEF_OFFSET_CANCEL:     u32 = comp_def_offset("cancel_supply");
-const COMP_DEF_OFFSET_STATS:      u32 = comp_def_offset("get_supply_stats");
+const COMP_DEF_OFFSET_MATCH_PAIR: u32 = comp_def_offset("match_pair");
+const COMP_DEF_OFFSET_APPLY_FILL: u32 = comp_def_offset("apply_fill");
 const COMP_DEF_OFFSET_UPDATE_REPUTATION: u32 = comp_def_offset("update_reputation");
 const COMP_DEF_OFFSET_CHECK_THRESHOLD:   u32 = comp_def_offset("check_threshold");
 
-declare_id!("3HQHpSBSgYkx81E25bSJZVz4mGoW6nQFJWDtZL9fmMR4");
+declare_id!("9hx3ycp3sRmSGr76YTZPbhJjWqTiP9JR3fU8wUJAzbS4");
 
-const REGISTER_SUPPLY_URL: &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.3.0/register_supply.arcis";
-const MATCH_SUPPLY_URL:    &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.3.0/match_supply.arcis";
-const INIT_BOOK_URL:  &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.3.0/init_supply_book.arcis";
-const SETTLE_URL:     &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.3.0/settle_supply.arcis";
-const CANCEL_URL:     &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.3.0/cancel_supply.arcis";
-const STATS_URL:      &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.3.0/get_supply_stats.arcis";
+const REGISTER_SUPPLY_URL: &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.4.0/register_supply.arcis";
+const MATCH_PAIR_URL: &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.4.0/match_pair.arcis";
+const APPLY_FILL_URL: &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.4.0/apply_fill.arcis";
 const UPDATE_REPUTATION_URL: &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.2.0/update_reputation.arcis";
 const CHECK_THRESHOLD_URL:   &str = "https://github.com/anoadder-ship-it/supply-chain-circuits/releases/download/v0.2.0/check_threshold.arcis";
 
@@ -35,85 +29,44 @@ pub mod supply_chain_darkpool {
         Ok(())
     }
 
-    pub fn init_match_supply_comp_def(ctx: Context<InitMatchSupplyCompDef>) -> Result<()> {
+    pub fn init_match_pair_comp_def(ctx: Context<InitMatchPairCompDef>) -> Result<()> {
         init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: MATCH_SUPPLY_URL.to_string(),
-            hash: circuit_hash!("match_supply"),
+            source: MATCH_PAIR_URL.to_string(),
+            hash: circuit_hash!("match_pair"),
         })))?;
         Ok(())
     }
 
-    pub fn init_init_supply_book_comp_def(ctx: Context<InitInitSupplyBookCompDef>) -> Result<()> {
+    pub fn init_apply_fill_comp_def(ctx: Context<InitApplyFillCompDef>) -> Result<()> {
         init_computation_def(ctx.accounts, Some(CircuitSource::OffChain(OffChainCircuitSource {
-            source: INIT_BOOK_URL.to_string(),
-            hash: circuit_hash!("init_supply_book"),
+            source: APPLY_FILL_URL.to_string(),
+            hash: circuit_hash!("apply_fill"),
         })))?;
-        Ok(())
-    }
-
-    /// Eenmalig: maakt het (grote, versleutelde, MXE-eigendom)
-    /// supply-boek-account aan en vult het met een leeg boek.
-    pub fn initialize_supply_book(
-        ctx: Context<InitializeSupplyBook>,
-        computation_offset: u64,
-    ) -> Result<()> {
-        ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
-        let args = ArgBuilder::new().build();
-        let callback_ix = CallbackInstruction {
-            program_id: ID_CONST,
-            discriminator: instruction::InitSupplyBookCallback::DISCRIMINATOR.to_vec(),
-            accounts: vec![
-                CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
-                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_INIT_BOOK), is_writable: false },
-                CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
-                CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
-                CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.supply_book_state.key(), is_writable: true },
-            ],
-        };
-        queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
-        Ok(())
-    }
-
-    #[arcium_callback(encrypted_ix = "init_supply_book")]
-    pub fn init_supply_book_callback(
-        ctx: Context<InitSupplyBookCallback>,
-        output: SignedComputationOutputs<InitSupplyBookOutput>,
-    ) -> Result<()> {
-        let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(InitSupplyBookOutput { field_0 }) => field_0,
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
-        };
-        let data = ctx.accounts.supply_book_state.to_account_info();
-        let mut bytes = data.try_borrow_mut_data()?;
-        for (i, ct) in o.ciphertexts.iter().enumerate() {
-            let start = 8 + i * 32;
-            bytes[start..start + 32].copy_from_slice(ct);
-        }
         Ok(())
     }
 
     pub fn register_supply(
         ctx: Context<RegisterSupply>,
         computation_offset: u64,
-        enc_material:   [u8; 32],
-        enc_quantity:   [u8; 32],
-        enc_price:      [u8; 32],
-        enc_is_supply:  [u8; 32],
-        enc_expires_at: [u8; 32],
+        offer_id:      u64,
+        material_id:   u64,
+        is_supply:     bool,
+        enc_quantity:  [u8; 32],
+        enc_unit_price:[u8; 32],
+        enc_expires_at:[u8; 32],
         pubkey: [u8; 32],
         nonce:  u128,
     ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
+        ctx.accounts.offer_account.material_id = material_id;
+        ctx.accounts.offer_account.owner       = ctx.accounts.payer.key();
+        ctx.accounts.offer_account.is_supply    = is_supply;
+        ctx.accounts.offer_account.active       = true;
+
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .account(ctx.accounts.supply_book_state.key(), 8, (SUPPLY_BOOK_CT_LEN * 32) as u32)
-            .x25519_pubkey(pubkey)
             .plaintext_u128(nonce)
-            .encrypted_u64(enc_material)
             .encrypted_u64(enc_quantity)
-            .encrypted_u64(enc_price)
-            .encrypted_u64(enc_is_supply)
+            .encrypted_u64(enc_unit_price)
             .encrypted_u64(enc_expires_at)
             .build();
         let callback_ix = CallbackInstruction {
@@ -123,10 +76,10 @@ pub mod supply_chain_darkpool {
                 CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
                 CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_REGISTER_SUPPLY), is_writable: false },
                 CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
+                CallbackAccount { pubkey: derive_comp_pda!(computation_offset, ctx.accounts.mxe_account), is_writable: false },
                 CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
                 CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.supply_book_state.key(), is_writable: true },
-                CallbackAccount { pubkey: ctx.accounts.payer.key(), is_writable: false },
+                CallbackAccount { pubkey: ctx.accounts.offer_account.key(), is_writable: true },
             ],
         };
         queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
@@ -139,166 +92,104 @@ pub mod supply_chain_darkpool {
         output: SignedComputationOutputs<RegisterSupplyOutput>,
     ) -> Result<()> {
         let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(RegisterSupplyOutput { field_0 }) => (field_0.field_0, field_0.field_1),
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
+            Ok(RegisterSupplyOutput { field_0 }) => field_0,
+            Err(e) => return Err(e),
         };
-        let (book, placed_index) = o;
-        {
-            let data = ctx.accounts.supply_book_state.to_account_info();
-            let mut bytes = data.try_borrow_mut_data()?;
-            for (i, ct) in book.ciphertexts.iter().enumerate() {
-                let start = 8 + i * 32;
-                bytes[start..start + 32].copy_from_slice(ct);
-            }
-            if placed_index < SUPPLY_BOOK_MAX_OFFERS as u64 {
-                let owners_start = 8 + SUPPLY_BOOK_CT_LEN * 32 + (placed_index as usize) * 32;
-                bytes[owners_start..owners_start + 32].copy_from_slice(&ctx.accounts.owner.key().to_bytes());
-            }
+        let data = ctx.accounts.offer_account.to_account_info();
+        let mut bytes = data.try_borrow_mut_data()?;
+        for (i, ct) in o.ciphertexts.iter().enumerate() {
+            let start = 8 + 8 + 32 + 1 + 1 + i * 32;
+            bytes[start..start + 32].copy_from_slice(ct);
         }
-        emit!(SupplyRegisteredEvent { placed_index, nonce: book.nonce.to_le_bytes() });
         Ok(())
     }
 
-    /// Vindt beste aanbod (laagste prijs) en beste vraag (hoogste prijs)
-    /// voor dit materiaal. Onthult de twee indices.
-    pub fn match_supply(
-        ctx: Context<MatchSupply>,
+    pub fn match_pair(
+        ctx: Context<MatchPair>,
         computation_offset: u64,
-        enc_material: [u8; 32],
         current_time: u64,
         pubkey: [u8; 32],
         nonce:  u128,
     ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .account(ctx.accounts.supply_book_state.key(), 8, (SUPPLY_BOOK_CT_LEN * 32) as u32)
-            .x25519_pubkey(pubkey)
+            .account(ctx.accounts.supply_offer.key(), 8 + 8 + 32 + 1 + 1, 96)
+            .account(ctx.accounts.demand_offer.key(), 8 + 8 + 32 + 1 + 1, 96)
             .plaintext_u128(nonce)
-            .encrypted_u64(enc_material)
             .plaintext_u64(current_time)
             .build();
-        queue_computation(ctx.accounts, computation_offset, args,
-            vec![MatchSupplyCallback::callback_ix(computation_offset, &ctx.accounts.mxe_account, &[])?],
-            1, 0, 0)?;
+        queue_computation(
+            ctx.accounts, computation_offset, args,
+            vec![MatchPairCallback::callback_ix(computation_offset, &ctx.accounts.mxe_account, &[])?],
+            1, 0, 0,
+        )?;
         Ok(())
     }
 
-    #[arcium_callback(encrypted_ix = "match_supply")]
-    pub fn match_supply_callback(
-        ctx: Context<MatchSupplyCallback>,
-        output: SignedComputationOutputs<MatchSupplyOutput>,
+    #[arcium_callback(encrypted_ix = "match_pair")]
+    pub fn match_pair_callback(
+        ctx: Context<MatchPairCallback>,
+        output: SignedComputationOutputs<MatchPairOutput>,
     ) -> Result<()> {
         let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(MatchSupplyOutput { field_0 }) => (field_0.field_0, field_0.field_1, field_0.field_2),
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
+            Ok(MatchPairOutput { field_0 }) => field_0,
+            Err(e) => return Err(e),
         };
-        let (result, supply_idx, demand_idx) = o;
-        emit!(SupplyMatchEvent {
-            result: result.ciphertexts[0],
-            nonce:  result.nonce.to_le_bytes(),
-            supply_idx,
-            demand_idx,
-        });
+        emit!(SupplyMatchEvent { result: o.ciphertexts[0], nonce: o.nonce.to_le_bytes() });
         Ok(())
     }
 
-    /// Partial fulfillment van een gevonden match.
-    pub fn settle_supply(
-        ctx: Context<SettleSupply>,
+    pub fn apply_fill(
+        ctx: Context<ApplyFill>,
         computation_offset: u64,
-        supply_idx: u64,
-        demand_idx: u64,
+        fill_qty: u64,
+        pubkey: [u8; 32],
+        nonce:  u128,
     ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .account(ctx.accounts.supply_book_state.key(), 8, (SUPPLY_BOOK_CT_LEN * 32) as u32)
-            .plaintext_u64(supply_idx)
-            .plaintext_u64(demand_idx)
+            .account(ctx.accounts.offer_account.key(), 8 + 8 + 32 + 1 + 1, 96)
+            .plaintext_u128(nonce)
+            .plaintext_u64(fill_qty)
             .build();
         let callback_ix = CallbackInstruction {
             program_id: ID_CONST,
-            discriminator: instruction::SettleSupplyCallback::DISCRIMINATOR.to_vec(),
+            discriminator: instruction::ApplyFillCallback::DISCRIMINATOR.to_vec(),
             accounts: vec![
                 CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
-                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_SETTLE), is_writable: false },
+                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_APPLY_FILL), is_writable: false },
                 CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
+                CallbackAccount { pubkey: derive_comp_pda!(computation_offset, ctx.accounts.mxe_account), is_writable: false },
                 CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
                 CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.supply_book_state.key(), is_writable: true },
+                CallbackAccount { pubkey: ctx.accounts.offer_account.key(), is_writable: true },
             ],
         };
         queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
         Ok(())
     }
 
-    #[arcium_callback(encrypted_ix = "settle_supply")]
-    pub fn settle_supply_callback(
-        ctx: Context<SettleSupplyCallback>,
-        output: SignedComputationOutputs<SettleSupplyOutput>,
+    #[arcium_callback(encrypted_ix = "apply_fill")]
+    pub fn apply_fill_callback(
+        ctx: Context<ApplyFillCallback>,
+        output: SignedComputationOutputs<ApplyFillOutput>,
     ) -> Result<()> {
         let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(SettleSupplyOutput { field_0 }) => field_0,
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
+            Ok(ApplyFillOutput { field_0 }) => field_0,
+            Err(e) => return Err(e),
         };
-        let data = ctx.accounts.supply_book_state.to_account_info();
+        let data = ctx.accounts.offer_account.to_account_info();
         let mut bytes = data.try_borrow_mut_data()?;
         for (i, ct) in o.ciphertexts.iter().enumerate() {
-            let start = 8 + i * 32;
+            let start = 8 + 8 + 32 + 1 + 1 + i * 32;
             bytes[start..start + 32].copy_from_slice(ct);
         }
         Ok(())
     }
 
-    /// Annuleert de aanbieding op de gegeven index (eigendom on-chain gecheckt).
-    pub fn cancel_supply(
-        ctx: Context<CancelSupply>,
-        computation_offset: u64,
-        index: u64,
-    ) -> Result<()> {
-        require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
-        require!(index < SUPPLY_BOOK_MAX_OFFERS as u64, ErrorCode::InvalidOfferIndex);
-        require!(
-            ctx.accounts.supply_book_state.owners[index as usize] == ctx.accounts.payer.key(),
-            ErrorCode::NotOfferOwner
-        );
-        ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
-        let args = ArgBuilder::new()
-            .account(ctx.accounts.supply_book_state.key(), 8, (SUPPLY_BOOK_CT_LEN * 32) as u32)
-            .plaintext_u64(index)
-            .build();
-        let callback_ix = CallbackInstruction {
-            program_id: ID_CONST,
-            discriminator: instruction::CancelSupplyCallback::DISCRIMINATOR.to_vec(),
-            accounts: vec![
-                CallbackAccount { pubkey: ctx.accounts.arcium_program.key(), is_writable: false },
-                CallbackAccount { pubkey: derive_comp_def_pda!(COMP_DEF_OFFSET_CANCEL), is_writable: false },
-                CallbackAccount { pubkey: derive_mxe_pda!(), is_writable: false },
-                CallbackAccount { pubkey: derive_cluster_pda!(ctx.accounts.mxe_account), is_writable: false },
-                CallbackAccount { pubkey: ::arcium_anchor::solana_instructions_sysvar::ID, is_writable: false },
-                CallbackAccount { pubkey: ctx.accounts.supply_book_state.key(), is_writable: true },
-            ],
-        };
-        queue_computation(ctx.accounts, computation_offset, args, vec![callback_ix], 1, 0, 0)?;
-        Ok(())
-    }
-
-    #[arcium_callback(encrypted_ix = "cancel_supply")]
-    pub fn cancel_supply_callback(
-        ctx: Context<CancelSupplyCallback>,
-        output: SignedComputationOutputs<CancelSupplyOutput>,
-    ) -> Result<()> {
-        let o = match output.verify_output(&ctx.accounts.cluster_account, &ctx.accounts.computation_account) {
-            Ok(CancelSupplyOutput { field_0 }) => field_0,
-            Err(_) => return Err(ErrorCode::AbortedComputation.into()),
-        };
-        let data = ctx.accounts.supply_book_state.to_account_info();
-        let mut bytes = data.try_borrow_mut_data()?;
-        for (i, ct) in o.ciphertexts.iter().enumerate() {
-            let start = 8 + i * 32;
-            bytes[start..start + 32].copy_from_slice(ct);
-        }
+    pub fn cancel_supply(ctx: Context<CancelSupply>) -> Result<()> {
+        require!(ctx.accounts.offer_account.owner == ctx.accounts.payer.key(), ErrorCode::NotOfferOwner);
+        ctx.accounts.offer_account.active = false;
         Ok(())
     }
 
@@ -548,116 +439,6 @@ pub const SUPPLY_BOOK_CT_LEN: usize = 3001; // 500 offers x 6 ciphertext-element
 pub const SUPPLY_BOOK_MAX_OFFERS: usize = 500;
 
 #[account]
-pub struct SupplyBookState {
-    pub ciphertexts: [[u8; 32]; SUPPLY_BOOK_CT_LEN],
-    pub owners: [Pubkey; SUPPLY_BOOK_MAX_OFFERS],
-}
-impl SupplyBookState {
-    pub const SPACE: usize = 8 + SUPPLY_BOOK_CT_LEN * 32 + SUPPLY_BOOK_MAX_OFFERS * 32;
-}
-
-#[queue_computation_accounts("init_supply_book", payer)]
-#[derive(Accounts)]
-#[instruction(computation_offset: u64)]
-pub struct InitializeSupplyBook<'info> {
-    #[account(mut)] pub payer: Signer<'info>,
-    #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
-    pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut, address = derive_mempool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub mempool_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_execpool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub executing_pool: UncheckedAccount<'info>,
-    #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_INIT_BOOK))]
-    pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    #[account(mut, address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Box<Account<'info, Cluster>>,
-    #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
-    pub pool_account: Account<'info, FeePool>,
-    #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
-    pub clock_account: Account<'info, ClockAccount>,
-    #[account(init, payer = payer, space = SupplyBookState::SPACE, seeds = [b"supply_book"], bump)]
-    pub supply_book_state: Box<Account<'info, SupplyBookState>>,
-    pub system_program: Program<'info, System>,
-    pub arcium_program: Program<'info, Arcium>,
-}
-
-#[callback_accounts("init_supply_book")]
-#[derive(Accounts)]
-pub struct InitSupplyBookCallback<'info> {
-    pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_INIT_BOOK))]
-    pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Account<'info, MXEAccount>,
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Account<'info, Cluster>,
-    #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
-    /// CHECK: sysvar.
-    pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"supply_book"], bump)]
-    pub supply_book_state: Box<Account<'info, SupplyBookState>>,
-}
-
-#[queue_computation_accounts("cancel_supply", payer)]
-#[derive(Accounts)]
-#[instruction(computation_offset: u64)]
-pub struct CancelSupply<'info> {
-    #[account(mut)] pub payer: Signer<'info>,
-    #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
-    pub sign_pda_account: Account<'info, ArciumSignerAccount>,
-    #[account(address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
-    #[account(mut, address = derive_mempool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub mempool_account: UncheckedAccount<'info>,
-    #[account(mut, address = derive_execpool_pda!(mxe_account))]
-    /// CHECK: arcium.
-    pub executing_pool: UncheckedAccount<'info>,
-    #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_CANCEL))]
-    pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
-    #[account(mut, address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Box<Account<'info, Cluster>>,
-    #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
-    pub pool_account: Account<'info, FeePool>,
-    #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
-    pub clock_account: Account<'info, ClockAccount>,
-    #[account(mut, seeds = [b"supply_book"], bump)]
-    pub supply_book_state: Box<Account<'info, SupplyBookState>>,
-    pub system_program: Program<'info, System>,
-    pub arcium_program: Program<'info, Arcium>,
-}
-
-#[callback_accounts("cancel_supply")]
-#[derive(Accounts)]
-pub struct CancelSupplyCallback<'info> {
-    pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_CANCEL))]
-    pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
-    #[account(address = derive_mxe_pda!())]
-    pub mxe_account: Account<'info, MXEAccount>,
-    /// CHECK: arcium.
-    pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_cluster_pda!(mxe_account))]
-    pub cluster_account: Account<'info, Cluster>,
-    #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
-    /// CHECK: sysvar.
-    pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"supply_book"], bump)]
-    pub supply_book_state: Box<Account<'info, SupplyBookState>>,
-}
-
-#[account]
 pub struct PoolState {
     pub guardian: Pubkey,
     pub status: PoolStatus,
@@ -694,9 +475,23 @@ pub struct InitializePool<'info> {
     pub system_program: Program<'info, System>,
 }
 
+pub const OFFER_CT_LEN: usize = 3;
+
+#[account]
+pub struct OfferAccount {
+    pub material_id: u64,
+    pub owner:       Pubkey,
+    pub is_supply:   bool,
+    pub active:      bool,
+    pub ciphertexts: [[u8; 32]; OFFER_CT_LEN],
+}
+impl OfferAccount {
+    pub const SPACE: usize = 8 + 8 + 32 + 1 + 1 + OFFER_CT_LEN * 32;
+}
+
 #[queue_computation_accounts("register_supply", payer)]
 #[derive(Accounts)]
-#[instruction(computation_offset: u64)]
+#[instruction(computation_offset: u64, offer_id: u64)]
 pub struct RegisterSupply<'info> {
     #[account(mut)] pub payer: Signer<'info>,
     #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
@@ -713,15 +508,14 @@ pub struct RegisterSupply<'info> {
     pub computation_account: UncheckedAccount<'info>,
     #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_REGISTER_SUPPLY))]
     pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
     #[account(mut, address = derive_cluster_pda!(mxe_account))]
     pub cluster_account: Box<Account<'info, Cluster>>,
     #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
     pub pool_account: Account<'info, FeePool>,
     #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
     pub clock_account: Account<'info, ClockAccount>,
-    #[account(mut, seeds = [b"supply_book"], bump)]
-    pub supply_book_state: Box<Account<'info, SupplyBookState>>,
+    #[account(init, payer = payer, space = OfferAccount::SPACE, seeds = [b"offer", offer_id.to_le_bytes().as_ref()], bump)]
+    pub offer_account: Account<'info, OfferAccount>,
     pub system_program: Program<'info, System>,
     pub arcium_program: Program<'info, Arcium>,
 }
@@ -740,17 +534,17 @@ pub struct RegisterSupplyCallback<'info> {
     #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
     /// CHECK: sysvar.
     pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"supply_book"], bump)]
-    pub supply_book_state: Box<Account<'info, SupplyBookState>>,
-    /// CHECK: alleen public key nodig, om eigenaarschap te registreren.
-    pub owner: UncheckedAccount<'info>,
+    #[account(mut)]
+    /// CHECK: raw-byte-toegang, klein account.
+    pub offer_account: UncheckedAccount<'info>,
 }
 
 #[init_computation_definition_accounts("register_supply", payer)]
 #[derive(Accounts)]
 pub struct InitRegisterSupplyCompDef<'info> {
     #[account(mut)] pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
+    #[account(mut, address = derive_mxe_pda!())]
+    pub mxe_account: Box<Account<'info, MXEAccount>>,
     #[account(mut)]
     /// CHECK: not yet initialized.
     pub comp_def_account: UncheckedAccount<'info>,
@@ -764,10 +558,10 @@ pub struct InitRegisterSupplyCompDef<'info> {
     pub system_program: Program<'info, System>,
 }
 
-#[queue_computation_accounts("match_supply", payer)]
+#[queue_computation_accounts("match_pair", payer)]
 #[derive(Accounts)]
 #[instruction(computation_offset: u64)]
-pub struct MatchSupply<'info> {
+pub struct MatchPair<'info> {
     #[account(mut)] pub payer: Signer<'info>,
     #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
     pub sign_pda_account: Account<'info, ArciumSignerAccount>,
@@ -781,26 +575,25 @@ pub struct MatchSupply<'info> {
     #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
     /// CHECK: arcium.
     pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_MATCH_SUPPLY))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_MATCH_PAIR))]
     pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
     #[account(mut, address = derive_cluster_pda!(mxe_account))]
     pub cluster_account: Box<Account<'info, Cluster>>,
     #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
     pub pool_account: Account<'info, FeePool>,
     #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
     pub clock_account: Account<'info, ClockAccount>,
-    #[account(seeds = [b"supply_book"], bump)]
-    pub supply_book_state: Box<Account<'info, SupplyBookState>>,
+    pub supply_offer: Account<'info, OfferAccount>,
+    pub demand_offer: Account<'info, OfferAccount>,
     pub system_program: Program<'info, System>,
     pub arcium_program: Program<'info, Arcium>,
 }
 
-#[callback_accounts("match_supply")]
+#[callback_accounts("match_pair")]
 #[derive(Accounts)]
-pub struct MatchSupplyCallback<'info> {
+pub struct MatchPairCallback<'info> {
     pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_MATCH_SUPPLY))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_MATCH_PAIR))]
     pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
     #[account(address = derive_mxe_pda!())] pub mxe_account: Account<'info, MXEAccount>,
     /// CHECK: arcium.
@@ -812,11 +605,12 @@ pub struct MatchSupplyCallback<'info> {
     pub instructions_sysvar: UncheckedAccount<'info>,
 }
 
-#[init_computation_definition_accounts("match_supply", payer)]
+#[init_computation_definition_accounts("match_pair", payer)]
 #[derive(Accounts)]
-pub struct InitMatchSupplyCompDef<'info> {
+pub struct InitMatchPairCompDef<'info> {
     #[account(mut)] pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
+    #[account(mut, address = derive_mxe_pda!())]
+    pub mxe_account: Box<Account<'info, MXEAccount>>,
     #[account(mut)]
     /// CHECK: not yet initialized.
     pub comp_def_account: UncheckedAccount<'info>,
@@ -830,10 +624,10 @@ pub struct InitMatchSupplyCompDef<'info> {
     pub system_program: Program<'info, System>,
 }
 
-#[queue_computation_accounts("settle_supply", payer)]
+#[queue_computation_accounts("apply_fill", payer)]
 #[derive(Accounts)]
 #[instruction(computation_offset: u64)]
-pub struct SettleSupply<'info> {
+pub struct ApplyFill<'info> {
     #[account(mut)] pub payer: Signer<'info>,
     #[account(init_if_needed, space = 9, payer = payer, seeds = [&SIGN_PDA_SEED], bump, address = derive_sign_pda!())]
     pub sign_pda_account: Account<'info, ArciumSignerAccount>,
@@ -847,26 +641,25 @@ pub struct SettleSupply<'info> {
     #[account(mut, address = derive_comp_pda!(computation_offset, mxe_account))]
     /// CHECK: arcium.
     pub computation_account: UncheckedAccount<'info>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_SETTLE))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_APPLY_FILL))]
     pub comp_def_account: Box<Account<'info, ComputationDefinitionAccount>>,
-    pub moeras_pool: Account<'info, PoolState>,
     #[account(mut, address = derive_cluster_pda!(mxe_account))]
     pub cluster_account: Box<Account<'info, Cluster>>,
     #[account(mut, address = ARCIUM_FEE_POOL_ACCOUNT_ADDRESS)]
     pub pool_account: Account<'info, FeePool>,
     #[account(mut, address = ARCIUM_CLOCK_ACCOUNT_ADDRESS)]
     pub clock_account: Account<'info, ClockAccount>,
-    #[account(mut, seeds = [b"supply_book"], bump)]
-    pub supply_book_state: Box<Account<'info, SupplyBookState>>,
+    #[account(mut)]
+    pub offer_account: Account<'info, OfferAccount>,
     pub system_program: Program<'info, System>,
     pub arcium_program: Program<'info, Arcium>,
 }
 
-#[callback_accounts("settle_supply")]
+#[callback_accounts("apply_fill")]
 #[derive(Accounts)]
-pub struct SettleSupplyCallback<'info> {
+pub struct ApplyFillCallback<'info> {
     pub arcium_program: Program<'info, Arcium>,
-    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_SETTLE))]
+    #[account(address = derive_comp_def_pda!(COMP_DEF_OFFSET_APPLY_FILL))]
     pub comp_def_account: Account<'info, ComputationDefinitionAccount>,
     #[account(address = derive_mxe_pda!())] pub mxe_account: Account<'info, MXEAccount>,
     /// CHECK: arcium.
@@ -876,15 +669,17 @@ pub struct SettleSupplyCallback<'info> {
     #[account(address = ::arcium_anchor::solana_instructions_sysvar::ID)]
     /// CHECK: sysvar.
     pub instructions_sysvar: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"supply_book"], bump)]
-    pub supply_book_state: Box<Account<'info, SupplyBookState>>,
+    #[account(mut)]
+    /// CHECK: raw-byte-toegang, klein account.
+    pub offer_account: UncheckedAccount<'info>,
 }
 
-#[init_computation_definition_accounts("init_supply_book", payer)]
+#[init_computation_definition_accounts("apply_fill", payer)]
 #[derive(Accounts)]
-pub struct InitInitSupplyBookCompDef<'info> {
+pub struct InitApplyFillCompDef<'info> {
     #[account(mut)] pub payer: Signer<'info>,
-    #[account(mut, address = derive_mxe_pda!())] pub mxe_account: Box<Account<'info, MXEAccount>>,
+    #[account(mut, address = derive_mxe_pda!())]
+    pub mxe_account: Box<Account<'info, MXEAccount>>,
     #[account(mut)]
     /// CHECK: not yet initialized.
     pub comp_def_account: UncheckedAccount<'info>,
@@ -897,6 +692,14 @@ pub struct InitInitSupplyBookCompDef<'info> {
     pub arcium_program: Program<'info, Arcium>,
     pub system_program: Program<'info, System>,
 }
+
+#[derive(Accounts)]
+pub struct CancelSupply<'info> {
+    pub payer: Signer<'info>,
+    #[account(mut)]
+    pub offer_account: Account<'info, OfferAccount>,
+}
+
 
 #[init_computation_definition_accounts("update_reputation", payer)]
 #[derive(Accounts)]
@@ -1027,7 +830,7 @@ pub struct CheckThresholdCallback<'info> {
 }
 
 #[event] pub struct SupplyRegisteredEvent { pub placed_index: u64, pub nonce: [u8; 16] }
-#[event] pub struct SupplyMatchEvent { pub result: [u8; 32], pub nonce: [u8; 16], pub supply_idx: u64, pub demand_idx: u64 }
+#[event] pub struct SupplyMatchEvent { pub result: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct CarbonMatchedEvent    { pub result:  [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct ReputationUpdatedEvent { pub completed_trades: [u8; 32], pub disputes_lost: [u8; 32], pub score: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct ThresholdCheckedEvent  { pub passes: [u8; 32], pub nonce: [u8; 16] }
