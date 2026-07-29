@@ -114,15 +114,16 @@ pub mod chip_darkpool {
         ctx: Context<MatchPair>,
         computation_offset: u64,
         current_time: u64,
-        pubkey: [u8; 32],
-        nonce:  u128,
+        nonce1: u128,
+        nonce2: u128,
     ) -> Result<()> {
         require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
+            .plaintext_u128(nonce1)
             .account(ctx.accounts.supply_offer.key(), 8 + 8 + 32 + 1 + 1, 96)
+            .plaintext_u128(nonce2)
             .account(ctx.accounts.demand_offer.key(), 8 + 8 + 32 + 1 + 1, 96)
-            .plaintext_u128(nonce)
             .plaintext_u64(current_time)
             .build();
         queue_computation(
@@ -151,14 +152,13 @@ pub mod chip_darkpool {
         ctx: Context<ApplyFill>,
         computation_offset: u64,
         fill_volume: u64,
-        pubkey: [u8; 32],
-        nonce:  u128,
+        nonce: u128,
     ) -> Result<()> {
         require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .account(ctx.accounts.offer_account.key(), 8 + 8 + 32 + 1 + 1, 96)
             .plaintext_u128(nonce)
+            .account(ctx.accounts.offer_account.key(), 8 + 8 + 32 + 1 + 1, 96)
             .plaintext_u64(fill_volume)
             .build();
         let callback_ix = CallbackInstruction {
@@ -230,16 +230,20 @@ pub mod chip_darkpool {
         enc_disputes_lost:    [u8; 32],
         enc_score:            [u8; 32],
         enc_is_completion:    [u8; 32],
-        pubkey: [u8; 32],
-        nonce:  u128,
+        pubkey1: [u8; 32],
+        nonce1:  u128,
+        pubkey2: [u8; 32],
+        nonce2:  u128,
     ) -> Result<()> {
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .x25519_pubkey(pubkey)
-            .plaintext_u128(nonce)
+            .x25519_pubkey(pubkey1)
+            .plaintext_u128(nonce1)
             .encrypted_u64(enc_completed_trades)
             .encrypted_u64(enc_disputes_lost)
             .encrypted_u64(enc_score)
+            .x25519_pubkey(pubkey2)
+            .plaintext_u128(nonce2)
             .encrypted_u64(enc_is_completion)
             .build();
         queue_computation(ctx.accounts, computation_offset, args,
