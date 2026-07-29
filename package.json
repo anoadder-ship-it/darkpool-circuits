@@ -10,7 +10,10 @@
     "@arcium-hq/reader": "^0.13.1",
     "@coral-xyz/anchor": "^0.31.0",
     "@solana/kit": "^7.0.0",
-    "arcium-darkpool-sdk": "^0.1.1"
+    "@sqds/multisig": "^2.1.4",
+    "arcium-darkpool-sdk": "^0.1.1",
+    "bip39": "^3.1.0",
+    "ed25519-hd-key": "^2.0.0"
   },
   "devDependencies": {
     "@types/bn.js": "^5.1.0",
