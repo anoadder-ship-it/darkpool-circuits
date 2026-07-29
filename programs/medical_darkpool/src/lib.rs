@@ -102,13 +102,15 @@ pub mod medical_darkpool {
         enc_age_max:     [u8; 32],
         enc_modality:    [u8; 32],
         pubkey: [u8; 32],
-        nonce:  u128,
+        nonce1: u128,
+        nonce2: u128,
     ) -> Result<()> {
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
+            .plaintext_u128(nonce1)
             .account(ctx.accounts.dataset_account.key(), 8 + 8 + 32 + 1, 128)
             .x25519_pubkey(pubkey)
-            .plaintext_u128(nonce)
+            .plaintext_u128(nonce2)
             .encrypted_u64(enc_min_samples)
             .encrypted_u64(enc_age_min)
             .encrypted_u64(enc_age_max)

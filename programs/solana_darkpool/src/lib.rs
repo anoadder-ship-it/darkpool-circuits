@@ -176,14 +176,15 @@ pub mod solana_darkpool {
         ctx: Context<MatchPair>,
         computation_offset: u64,
         current_time: u64,
-        pubkey: [u8; 32],
-        nonce:  u128,
+        nonce1: u128,
+        nonce2: u128,
     ) -> Result<()> {
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
+            .plaintext_u128(nonce1)
             .account(ctx.accounts.buy_order.key(), 8 + 8 + 32 + 1 + 1, 96)
+            .plaintext_u128(nonce2)
             .account(ctx.accounts.sell_order.key(), 8 + 8 + 32 + 1 + 1, 96)
-            .plaintext_u128(nonce)
             .plaintext_u64(current_time)
             .build();
         queue_computation(ctx.accounts, computation_offset, args,
@@ -210,13 +211,12 @@ pub mod solana_darkpool {
         ctx: Context<ApplyFill>,
         computation_offset: u64,
         fill_size: u64,
-        pubkey: [u8; 32],
-        nonce:  u128,
+        nonce: u128,
     ) -> Result<()> {
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
-            .account(ctx.accounts.order_account.key(), 8 + 8 + 32 + 1 + 1, 96)
             .plaintext_u128(nonce)
+            .account(ctx.accounts.order_account.key(), 8 + 8 + 32 + 1 + 1, 96)
             .plaintext_u64(fill_size)
             .build();
         let callback_ix = CallbackInstruction {
