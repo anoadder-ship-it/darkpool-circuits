@@ -74,7 +74,7 @@ const INIT_ORDER_BOOK_V2_URL: &str = "https://github.com/anoadder-ship-it/darkpo
 const GET_STATS_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.12.0/get_stats.arcis";
 const INIT_ORDER_BOOK_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.12.0/init_order_book.arcis";
 const PLACE_ORDER_NEW_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.13.0/place_order.arcis";
-const MATCH_PAIR_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.13.0/match_pair.arcis";
+const MATCH_PAIR_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.14.0/match_pair.arcis";
 const APPLY_FILL_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.13.0/apply_fill.arcis";
 const UPDATE_REPUTATION_URL: &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.11.5/update_reputation.arcis";
 const CHECK_THRESHOLD_URL:   &str = "https://github.com/anoadder-ship-it/darkpool-circuits/releases/download/v0.11.5/check_threshold.arcis";
@@ -178,6 +178,8 @@ pub mod solana_darkpool {
         current_time: u64,
         nonce1: u128,
         nonce2: u128,
+        caller_pubkey: [u8; 32],
+        caller_nonce: u128,
     ) -> Result<()> {
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
         let args = ArgBuilder::new()
@@ -186,6 +188,8 @@ pub mod solana_darkpool {
             .plaintext_u128(nonce2)
             .account(ctx.accounts.sell_order.key(), 8 + 8 + 32 + 1 + 1, 96)
             .plaintext_u64(current_time)
+            .x25519_pubkey(caller_pubkey)
+            .plaintext_u128(caller_nonce)
             .build();
         queue_computation(ctx.accounts, computation_offset, args,
             vec![MatchPairCallback::callback_ix(computation_offset, &ctx.accounts.mxe_account, &[])?],
@@ -202,7 +206,7 @@ pub mod solana_darkpool {
             Ok(MatchPairOutput { field_0 }) => field_0,
             Err(_) => return Err(ErrorCode::AbortedComputation.into()),
         };
-        emit!(MatchEvent { result: o.ciphertexts[0], nonce: o.nonce.to_le_bytes() });
+        emit!(MatchEvent { matched: o.ciphertexts[0], fill_amount: o.ciphertexts[1], nonce: o.nonce.to_le_bytes() });
         Ok(())
     }
 
@@ -818,7 +822,7 @@ pub struct CheckThresholdCallback<'info> {
 }
 
 #[event] pub struct OrderPlacedEvent    { pub order_account: Pubkey, pub nonce: [u8; 16] }
-#[event] pub struct MatchEvent          { pub result: [u8; 32], pub nonce: [u8; 16] }
+#[event] pub struct MatchEvent          { pub matched: [u8; 32], pub fill_amount: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct OrderCancelledEvent { pub result: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct StatsEvent          { pub result: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct ReputationUpdatedEvent { pub completed_trades: [u8; 32], pub disputes_lost: [u8; 32], pub score: [u8; 32], pub nonce: [u8; 16] }

@@ -1,6 +1,6 @@
-
 [toolchain]
 anchor_version = "1.0.2"
+
 [features]
 resolution = true
 skip-lint = false
@@ -13,9 +13,9 @@ supply_chain_darkpool = "3HQHpSBSgYkx81E25bSJZVz4mGoW6nQFJWDtZL9fmMR4"
 
 [programs.localnet]
 chip_darkpool = "ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQgqi"
-medical_darkpool = "CZQBaJFJnGA2pyEnrfxCmsUewcHJLDGHgzrcVjomzDD4"
-solana_darkpool = "FiNnbmFNn9BfRNKarLSqVtnKvQ9JwcuUvHxZjvMbDVDL"
-supply_chain_darkpool = "3HQHpSBSgYkx81E25bSJZVz4mGoW6nQFJWDtZL9fmMR4"
+medical_darkpool = "5wEVER7Xxtxs9mTpMG5EyP9ybrzGdkQM9pgBTLEeoj9x"
+solana_darkpool = "Aoqbbr3V2PkzRcbiYzme8zmAKXbSQrEm88Wj9FwntQCj"
+supply_chain_darkpool = "9hx3ycp3sRmSGr76YTZPbhJjWqTiP9JR3fU8wUJAzbS4"
 
 [provider]
 cluster = "localnet"

@@ -31,7 +31,8 @@ mod circuits {
         supply_ctxt:  Enc<Mxe, EncChipFields>,
         demand_ctxt:  Enc<Mxe, EncChipFields>,
         current_time: u64,
-    ) -> Enc<Mxe, ChipMatchResult> {
+        caller: Shared,
+    ) -> Enc<Shared, ChipMatchResult> {
         let supply = supply_ctxt.to_arcis();
         let demand = demand_ctxt.to_arcis();
 
@@ -48,7 +49,7 @@ mod circuits {
         };
 
         let result = ChipMatchResult { matched, fill_volume };
-        Mxe::get().from_arcis(result)
+        caller.from_arcis(result)
     }
 
     /// Past het volume aan na een (partial) fill.

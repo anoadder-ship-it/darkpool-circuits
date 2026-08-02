@@ -26,7 +26,8 @@ mod circuits {
         supply_ctxt:  Enc<Mxe, EncSupplyFields>,
         demand_ctxt:  Enc<Mxe, EncSupplyFields>,
         current_time: u64,
-    ) -> Enc<Mxe, SupplyMatchResult> {
+        caller: Shared,
+    ) -> Enc<Shared, SupplyMatchResult> {
         let supply = supply_ctxt.to_arcis();
         let demand = demand_ctxt.to_arcis();
 
@@ -43,7 +44,7 @@ mod circuits {
         };
 
         let result = SupplyMatchResult { matched, fill_qty };
-        Mxe::get().from_arcis(result)
+        caller.from_arcis(result)
     }
 
     #[instruction]

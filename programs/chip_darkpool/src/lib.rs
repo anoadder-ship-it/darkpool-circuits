@@ -12,7 +12,7 @@ const COMP_DEF_OFFSET_CHECK_THRESHOLD:   u32 = comp_def_offset("check_threshold"
 declare_id!("ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQgqi");
 
 const REGISTER_CHIP_URL: &str = "https://github.com/anoadder-ship-it/chip-circuits/releases/download/v0.4.0/register_chip.arcis";
-const MATCH_PAIR_URL:    &str = "https://github.com/anoadder-ship-it/chip-circuits/releases/download/v0.4.0/match_pair.arcis";
+const MATCH_PAIR_URL:    &str = "https://github.com/anoadder-ship-it/chip-circuits/releases/download/v0.5.0/match_pair.arcis";
 const APPLY_FILL_URL:    &str = "https://github.com/anoadder-ship-it/chip-circuits/releases/download/v0.4.0/apply_fill.arcis";
 const UPDATE_REPUTATION_URL: &str = "https://github.com/anoadder-ship-it/chip-circuits/releases/download/v0.2.0/update_reputation.arcis";
 const CHECK_THRESHOLD_URL:   &str = "https://github.com/anoadder-ship-it/chip-circuits/releases/download/v0.2.0/check_threshold.arcis";
@@ -116,6 +116,8 @@ pub mod chip_darkpool {
         current_time: u64,
         nonce1: u128,
         nonce2: u128,
+        caller_pubkey: [u8; 32],
+        caller_nonce: u128,
     ) -> Result<()> {
         require!(ctx.accounts.moeras_pool.status == PoolStatus::Active, ErrorCode::MoerasModeActive);
         ctx.accounts.sign_pda_account.bump = ctx.bumps.sign_pda_account;
@@ -125,6 +127,8 @@ pub mod chip_darkpool {
             .plaintext_u128(nonce2)
             .account(ctx.accounts.demand_offer.key(), 8 + 8 + 32 + 1 + 1, 96)
             .plaintext_u64(current_time)
+            .x25519_pubkey(caller_pubkey)
+            .plaintext_u128(caller_nonce)
             .build();
         queue_computation(
             ctx.accounts, computation_offset, args,
@@ -143,7 +147,7 @@ pub mod chip_darkpool {
             Ok(MatchPairOutput { field_0 }) => field_0,
             Err(e) => return Err(e),
         };
-        emit!(ChipMatchEvent { result: o.ciphertexts[0], nonce: o.nonce.to_le_bytes() });
+        emit!(ChipMatchEvent { matched: o.ciphertexts[0], fill_amount: o.ciphertexts[1], nonce: o.nonce.to_le_bytes() });
         Ok(())
     }
 
@@ -911,7 +915,7 @@ pub struct CheckThresholdCallback<'info> {
 }
 
 #[event] pub struct ChipRegisteredEvent { pub placed_index: u64, pub nonce: [u8; 16] }
-#[event] pub struct ChipMatchEvent { pub result: [u8; 32], pub nonce: [u8; 16] }
+#[event] pub struct ChipMatchEvent { pub matched: [u8; 32], pub fill_amount: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct ReputationUpdatedEvent { pub completed_trades: [u8; 32], pub disputes_lost: [u8; 32], pub score: [u8; 32], pub nonce: [u8; 16] }
 #[event] pub struct ThresholdCheckedEvent  { pub passes: [u8; 32], pub nonce: [u8; 16] }
 

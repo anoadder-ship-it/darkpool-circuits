@@ -35,7 +35,8 @@ mod circuits {
         buy_ctxt:     Enc<Mxe, EncOrderFields>,
         sell_ctxt:    Enc<Mxe, EncOrderFields>,
         current_time: u64,
-    ) -> Enc<Mxe, MatchResult> {
+        caller: Shared,
+    ) -> Enc<Shared, MatchResult> {
         let buy  = buy_ctxt.to_arcis();
         let sell = sell_ctxt.to_arcis();
 
@@ -52,7 +53,7 @@ mod circuits {
         };
 
         let result = MatchResult { matched, fill_size };
-        Mxe::get().from_arcis(result)
+        caller.from_arcis(result)
     }
 
     /// Past een order aan na (partial) fill: vermindert size met fill_size.
