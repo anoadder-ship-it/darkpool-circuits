@@ -474,6 +474,16 @@ pub mod chip_darkpool {
         msg!("Pool gereactiveerd, trading hervat.");
         Ok(())
     }
+    // Guardian-overdracht: alleen de huidige guardian mag een nieuwe guardian aanwijzen.
+    // Nodig als de huidige guardian-sleutel gecompromitteerd/geexposeerd is.
+    pub fn set_guardian(ctx: Context<SetGuardian>, new_guardian: Pubkey) -> Result<()> {
+        let pool = &mut ctx.accounts.pool;
+        require!(ctx.accounts.signer.key() == pool.guardian, ErrorCode::UnauthorizedGuardian);
+        let old_guardian = pool.guardian;
+        pool.guardian = new_guardian;
+        msg!("Guardian overgedragen van {} naar {}", old_guardian, new_guardian);
+        Ok(())
+    }
 }
 
 // ComplianceAttestation account (exportcontrole)
@@ -541,6 +551,13 @@ pub struct TriggerMoeras<'info> {
 // ReactivatePool accounts context
 #[derive(Accounts)]
 pub struct ReactivatePool<'info> {
+    #[account(mut)]
+    pub pool: Account<'info, PoolState>,
+    pub signer: Signer<'info>,
+}
+// SetGuardian accounts context
+#[derive(Accounts)]
+pub struct SetGuardian<'info> {
     #[account(mut)]
     pub pool: Account<'info, PoolState>,
     pub signer: Signer<'info>,
