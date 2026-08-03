@@ -58,3 +58,9 @@ temp/
 **/*.so
 *.bak2
 *.bak3
+
+# Geheimen -- nooit committen
+heartbeat.json
+heartbeat_daemon.b64
+*.keypair.json
+id.json
