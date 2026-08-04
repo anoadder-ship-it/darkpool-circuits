@@ -1,5 +1,6 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 const { Connection, PublicKey } = require("@solana/web3.js");
-const RPC = "https://solana-devnet.core.chainstack.com/GEROTEERD_VERWIJDERD_RPC_TOKEN";
+const RPC = process.env.CHAINSTACK_RPC_URL;
 async function main() {
   const connection = new Connection(RPC, { commitment: "confirmed" });
   const programId = new PublicKey("ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQgqi");

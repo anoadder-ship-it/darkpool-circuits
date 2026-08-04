@@ -1,3 +1,4 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 // Eenmalige initialisatie voor Medical / Supply / Chip (nieuwe deploys):
 // 1) alle init*CompDef-instructies (dynamisch uit de IDL)
 // 2) initialize_registry / initialize_supply_book / initialize_chip_book (boek-account)
@@ -13,7 +14,7 @@ const fs = require("fs");
 const os = require("os");
 const crypto = require("crypto");
 
-const RPC = "https://solana-devnet.core.chainstack.com/GEROTEERD_VERWIJDERD_RPC_TOKEN";
+const RPC = process.env.CHAINSTACK_RPC_URL;
 const CLUSTER = 456;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 

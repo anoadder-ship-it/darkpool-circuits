@@ -1,3 +1,4 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 // MXE-registratie (Part1 + Part2) voor de drie nieuwe pool-deploys
 const anchor = require("@anchor-lang/core");
 const { BN } = anchor;
@@ -7,7 +8,7 @@ const { randomBytes } = require("crypto");
 const fs = require("fs");
 const os = require("os");
 
-const RPC = "https://solana-devnet.core.chainstack.com/GEROTEERD_VERWIJDERD_RPC_TOKEN";
+const RPC = process.env.CHAINSTACK_RPC_URL;
 const CLUSTER = 456;
 const POOLS = [
   ["Medical", "8dZeCyioGvs5Lq9n32ZP9jM97MiSRTXBKjkiCRqwPWmb"],

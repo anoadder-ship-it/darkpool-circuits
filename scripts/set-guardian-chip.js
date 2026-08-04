@@ -1,10 +1,11 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 const anchor = require("@anchor-lang/core");
 const { PublicKey, Connection, Keypair, TransactionInstruction, Transaction, ComputeBudgetProgram } = require("@solana/web3.js");
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 
-const RPC = "https://solana-devnet.core.chainstack.com/GEROTEERD_VERWIJDERD_RPC_TOKEN";
+const RPC = process.env.CHAINSTACK_RPC_URL;
 const PROGRAM_ID_STR = "ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQgqi";
 const NEW_GUARDIAN = "G1qgHzMxNHqewWEKzEoV46GUXjDrsuD4P8LQ97T6gNXp";
 

@@ -1,3 +1,4 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 import * as anchor from "@anchor-lang/core";
 import { PublicKey, Connection, Keypair, Transaction } from "@solana/web3.js";
 import { RescueCipher, x25519, getCompDefAccAddress, getMXEAccAddress, getMempoolAccAddress,
@@ -7,7 +8,7 @@ import * as fs from "fs";
 import * as os from "os";
 
 async function main() {
-    const connection = new Connection("https://devnet.helius-rpc.com/?api-key=GEROTEERD_VERWIJDERDE_API_KEY", "confirmed");
+    const connection = new Connection(`https://devnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`, "confirmed");
     
     const sk       = Buffer.from(JSON.parse(fs.readFileSync(`${os.homedir()}/.config/solana/id.json`).toString()));
     const owner    = Keypair.fromSecretKey(sk);

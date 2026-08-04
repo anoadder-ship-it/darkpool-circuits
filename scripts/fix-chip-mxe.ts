@@ -1,3 +1,4 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 import * as anchor from "@anchor-lang/core";
 import { BN } from "@anchor-lang/core";
 import { PublicKey, Connection, Keypair } from "@solana/web3.js";
@@ -8,7 +9,7 @@ import * as os from "os";
 
 const CHIP = new PublicKey("6xLjbo4yfc5j2CMu69DkycTJrGZttHzeqieXf2NPvu8o");
 const MED  = new PublicKey("CZQBaJFJnGA2pyEnrfxCmsUewcHJLDGHgzrcVjomzDD4");
-const RPC  = "https://devnet.helius-rpc.com/?api-key=GEROTEERD_VERWIJDERDE_API_KEY";
+const RPC  = `https://devnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`;
 
 async function main() {
   const conn = new Connection(RPC, "confirmed");

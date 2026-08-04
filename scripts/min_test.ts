@@ -1,8 +1,9 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 import { RescueCipher, x25519 } from "@arcium-hq/client";
 const { Connection, PublicKey, Keypair } = require("@solana/web3.js");
 
 async function main() {
-    const conn = new Connection("https://devnet.helius-rpc.com/?api-key=GEROTEERD_VERWIJDERDE_API_KEY", "confirmed");
+    const conn = new Connection(`https://devnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`, "confirmed");
 
     const wallet   = new (require("@anchor-lang/core")).Wallet(
         Keypair.fromSecretKey(Buffer.from(JSON.parse(require('fs').readFileSync(`${require('os').homedir()}/.config/solana/id.json`).toString())))

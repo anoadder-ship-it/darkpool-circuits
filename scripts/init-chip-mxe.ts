@@ -1,3 +1,4 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 import * as anchor from "@anchor-lang/core";
 import { BN } from "@anchor-lang/core";
 import { PublicKey, Connection } from "@solana/web3.js";
@@ -8,7 +9,7 @@ import * as fs from "fs";
 import * as os from "os";
 
 const CHIP_PROG = new PublicKey("6xLjbo4yfc5j2CMu69DkycTJrGZttHzeqieXf2NPvu8o");
-const RPC_URL = "https://devnet.helius-rpc.com/?api-key=GEROTEERD_VERWIJDERDE_API_KEY";
+const RPC_URL = `https://devnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`;
 const CLUSTER_OFFSET = 456;
 
 function loadKeypair() {

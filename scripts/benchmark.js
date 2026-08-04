@@ -1,6 +1,7 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 
 const { Connection, PublicKey } = require("@solana/web3.js");
-const conn = new Connection("https://devnet.helius-rpc.com/?api-key=GEROTEERD_VERWIJDERDE_API_KEY", { commitment: "confirmed" });
+const conn = new Connection(`https://devnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`, { commitment: "confirmed" });
 const PROG = new PublicKey("h6zsnHt28NpeS94Ek3fQP1YEiu1WrpGT2pKynWZzKVX");
 
 conn.getSignaturesForAddress(PROG, { limit: 30 }).then(async sigs => {

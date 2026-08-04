@@ -1,3 +1,4 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 const anchor = require("@anchor-lang/core");
 const { PublicKey, Connection, Keypair, TransactionInstruction, Transaction, SystemProgram, ComputeBudgetProgram } = require("@solana/web3.js");
 const { getArciumAccountBaseSeed, getArciumProgramId, getCompDefAccOffset, getMXEAccAddress, getExecutingPoolAccAddress } = require("@arcium-hq/client");
@@ -5,7 +6,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 
-const RPC = "https://solana-devnet.core.chainstack.com/GEROTEERD_VERWIJDERD_RPC_TOKEN";
+const RPC = process.env.CHAINSTACK_RPC_URL;
 const PROGRAM_ID_STR = "9hx3ycp3sRmSGr76YTZPbhJjWqTiP9JR3fU8wUJAzbS4";
 const CLUSTER = 456;
 

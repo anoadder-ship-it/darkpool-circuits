@@ -1,9 +1,10 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 const { Connection, PublicKey, Keypair, TransactionInstruction, TransactionMessage } = require("@solana/web3.js");
 const multisig = require("@sqds/multisig");
 const crypto = require("crypto");
 const fs = require("fs");
 
-const RPC = "https://solana-devnet.core.chainstack.com/GEROTEERD_VERWIJDERD_RPC_TOKEN";
+const RPC = process.env.CHAINSTACK_RPC_URL;
 const MULTISIG_PDA = new PublicKey("J6dar1yhhx8NPVYbRRF2EJXRnS7eD7J4NT6X2ohGfs1b");
 const VAULT_PDA = new PublicKey("EmYvQBX7WPmLDnYEhSGRPv9wWf9whAEgLnZviSc4xWqY");
 const CHIP_PROGRAM_ID = new PublicKey("ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQgqi");

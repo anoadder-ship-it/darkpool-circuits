@@ -1,3 +1,4 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 import { uploadCircuit } from "@arcium-hq/client";
 import {
   Connection, Keypair, PublicKey, Transaction,
@@ -5,7 +6,7 @@ import {
 import * as fs from "fs";
 import * as os from "os";
 
-const HELIUS = "https://devnet.helius-rpc.com/?api-key=GEROTEERD_VERWIJDERDE_API_KEY";
+const HELIUS = `https://devnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`;
 const DELAY_MS = 300; // 300ms tussen transacties = max ~3 TPS
 
 async function sleep(ms: number) {

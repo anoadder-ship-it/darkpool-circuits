@@ -1,3 +1,4 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 const anchor = require("@anchor-lang/core");
 const { BN } = anchor;
 const { PublicKey, Connection, Keypair } = require("@solana/web3.js");
@@ -5,7 +6,7 @@ const { getMXEAccAddress, initMxePart1, initMxePart2 } = require("@arcium-hq/cli
 const { randomBytes } = require("crypto");
 const fs = require("fs");
 const os = require("os");
-const RPC = "https://solana-devnet.core.chainstack.com/GEROTEERD_VERWIJDERD_RPC_TOKEN";
+const RPC = process.env.CHAINSTACK_RPC_URL;
 const CLUSTER = 456;
 const PROG = new PublicKey("ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQgqi");
 async function main() {

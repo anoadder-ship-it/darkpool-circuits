@@ -1,8 +1,9 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 const { PublicKey, Connection, Keypair, TransactionInstruction, Transaction, ComputeBudgetProgram, SystemProgram } = require("@solana/web3.js");
 const fs = require("fs");
 const os = require("os");
 
-const RPC = "https://solana-devnet.core.chainstack.com/GEROTEERD_VERWIJDERD_RPC_TOKEN";
+const RPC = process.env.CHAINSTACK_RPC_URL;
 const PROGRAM_ID = new PublicKey("ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQgqi");
 const PROGRAM_DATA = new PublicKey("2SBTCkuSkmQYLEumXi71aFQBwc33QwZrr4248zifDQnh");
 const BPF_LOADER_UPGRADEABLE = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");

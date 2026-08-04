@@ -1,8 +1,9 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 const anchor = require("@anchor-lang/core");
 const { Connection, PublicKey } = require("@solana/web3.js");
 
 async function main() {
-    const conn = new Connection("https://devnet.helius-rpc.com/?api-key=GEROTEERD_VERWIJDERDE_API_KEY", "confirmed");
+    const conn = new Connection(`https://devnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`, "confirmed");
 
     // Check accounts voor place_order
     const idl = JSON.parse(require('fs').readFileSync("target/idl/solana_darkpool.json").toString());

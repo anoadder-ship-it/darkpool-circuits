@@ -1,3 +1,4 @@
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 const anchor = require("@anchor-lang/core");
 const { PublicKey, Connection, Keypair, TransactionInstruction, Transaction, SystemProgram, ComputeBudgetProgram } = require("@solana/web3.js");
 const { getMXEAccAddress, getClusterAccAddress, getComputationAccAddress, getExecutingPoolAccAddress, getFeePoolAccAddress, getArciumProgramId } = require("@arcium-hq/client");
@@ -5,7 +6,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 
-const RPC = "https://solana-devnet.core.chainstack.com/GEROTEERD_VERWIJDERD_RPC_TOKEN";
+const RPC = process.env.CHAINSTACK_RPC_URL;
 const CLUSTER = 456;
 
 function anchorDiscriminator(name) {
