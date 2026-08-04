@@ -70,3 +70,7 @@ id.json
 
 # Lokale RPC/API-credentials -- nooit hardcoden in scripts
 .env
+
+# Arcium localnet trusted-dealer key material -- lokale wegwerptestsleutels, nooit committen
+artifacts/localnet/*master_seed*
+artifacts/localnet/*identity*
