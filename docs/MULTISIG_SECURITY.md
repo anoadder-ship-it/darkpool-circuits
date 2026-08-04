@@ -21,10 +21,10 @@ Squads 2-van-3-multisig.
 `G1qgHzMxNHqewWEKzEoV46GUXjDrsuD4P8LQ97T6gNXp`
 
 ## De 4 programma's (allemaal onder de multisig)
-- Trading: `h6zsnHt28NpeS94Ek3fQP1YEiu1WrpGT2pKynWZzKVX`
-- Medical: `CZQBaJFJnGA2pyEnrfxCmsUewcHJLDGHgzrcVjomzDD4`
-- Supply Chain: `3HQHpSBSgYkx81E25bSJZVz4mGoW6nQFJWDtZL9fmMR4`
-- Chip Marketplace: `6xLjbo4yfc5j2CMu69DkycTJrGZttHzeqieXf2NPvu8o`
+- Trading: `Aoqbbr3V2PkzRcbiYzme8zmAKXbSQrEm88Wj9FwntQCj`
+- Medical: `5wEVER7Xxtxs9mTpMG5EyP9ybrzGdkQM9pgBTLEeoj9x`
+- Supply Chain: `9hx3ycp3sRmSGr76YTZPbhJjWqTiP9JR3fU8wUJAzbS4`
+- Chip Marketplace: `ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQgqi`
 
 ## Belangrijk voor de toekomst
 - Elke toekomstige upgrade van een van de 4 programma's vereist nu 2-van-3 goedkeuring

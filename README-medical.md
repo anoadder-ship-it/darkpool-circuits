@@ -1,103 +1,79 @@
 # Medical Data Darkpool
 
-Privacy-preserving dataset matching for healthcare research. Hospitals discover compatible datasets and collaborate on federated learning without sharing raw patient data or violating GDPR.
+Privacy-preserving dataset matching for healthcare research on Solana, built on [Arcium](https://arcium.com) MPC. Hospitals discover compatible datasets for research collaboration without sharing raw patient data.
 
-**Program:** [CZQBaJFJnGA2pyEnrfxCmsUewcHJLDGHgzrcVjomzDD4](https://explorer.solana.com/address/CZQBaJFJnGA2pyEnrfxCmsUewcHJLDGHgzrcVjomzDD4?cluster=devnet)  
-**SDK:** [arcium-darkpool-sdk](https://www.npmjs.com/package/arcium-darkpool-sdk)
+**Program:** [`5wEVER7Xxtxs9mTpMG5EyP9ybrzGdkQM9pgBTLEeoj9x`](https://explorer.solana.com/address/5wEVER7Xxtxs9mTpMG5EyP9ybrzGdkQM9pgBTLEeoj9x?cluster=devnet)
+**SDK:** [arcium-darkpool-sdk](https://www.npmjs.com/package/arcium-darkpool-sdk) (`MedicalClient`)
 
 ---
 
 ## Problem
 
-Hospitals hold valuable patient datasets that could train better AI for cancer detection and rare disease identification. But sharing raw data violates GDPR Article 9 and HIPAA. Datasets stay siloed. Research that could save lives never happens.
+Hospitals hold datasets that could train better research models — but sharing raw patient data raises GDPR/HIPAA concerns and competitive-disclosure risk. Datasets stay siloed even when a match would clearly benefit both sides.
 
 ## Solution
 
-Hospitals register encrypted dataset profiles. Researchers submit encrypted queries. Matching runs entirely over encrypted data. Only the outcome and a score (0-100) are returned, without revealing which criteria failed.
+A hospital registers an encrypted dataset profile as its own on-chain record. A researcher submits an encrypted compatibility query against a chosen dataset record. The `check_compatibility` circuit mixes two encryption domains in one call — the dataset's ciphertexts are MXE-owned (read by reference, one nonce), while the query fields are freshly encrypted client-side with their own ephemeral session key. Only the outcome comes back.
 
 ---
 
-## Circuits
+## Instructions
 
-| Circuit | Encrypted input | Output |
+| Instruction | Encrypted fields | Notes |
 |---|---|---|
-| `register_dataset` | 5 fields: disease, samples, age, gender, modality | 1 (confirmed) |
-| `match_dataset` | 10 fields: dataset profile + query | compatible (0/1), score (0-100) |
-| `aggregate_gradient` | gradient value | aggregated gradient |
+| `register_dataset` | sample_count, age_mean, gender_female, data_modality | Plaintext: `disease_code`, `owner`. Creates one record. |
+| `check_compatibility` | min_samples, age_min, age_max, modality (query side) | Compares against an existing dataset record by address. |
+| `remove_dataset` | — | On-chain instruction, plaintext ownership check — not yet wrapped by `MedicalClient`. |
 
-Binaries: [v0.1.0](https://github.com/anoadder-ship-it/medical-circuits/releases/tag/v0.1.0)
-
----
-
-## Dataset profile
+Dataset fields (illustrative encoding used by the demo):
 
 | Field | Encoding | Example |
 |---|---|---|
-| disease_code | ICD-10 as u64 | 340 = C34 lung cancer |
-| sample_count | integer | 5000 patients |
-| age_mean | integer x10 | 580 = 58.0 years |
-| gender_female | percentage 0-100 | 40 |
-| data_modality | 1=genomic 2=imaging 3=lab 4=clinical | 2 |
+| `diseaseCode` | ICD-10 category as a number | `340` = C34 lung cancer |
+| `ageMean` | age × 10 | `580` = 58.0 years |
+| `genderFemale` | percentage 0-100 | `40` |
+| `dataModality` | `1`=genomic, `2`=imaging, `3`=lab, `4`=clinical, ... | see [SDK demo](https://www.npmjs.com/package/arcium-darkpool-sdk) for the full expanded list |
 
-Score = 25 points per matching criterion, maximum 100.
+Circuit source: [medical-circuits](https://github.com/anoadder-ship-it/medical-circuits)
 
 ---
 
-## Test results
+## Quick start
 
+```bash
+npm install arcium-darkpool-sdk
 ```
-PASS  register_dataset
-      lung cancer (C34), 5000 samples, 58yr avg, 40% female, imaging
-      confirmed=1
 
-PASS  match_dataset MATCH
-      lung cancer query vs lung cancer dataset
-      compatible=1, score=100/100
+```typescript
+import { MedicalClient } from "arcium-darkpool-sdk";
 
-PASS  match_dataset NO MATCH
-      breast cancer (C50) query vs lung cancer dataset
-      compatible=0, score=75/100  (3/4 criteria match; disease differs)
+const client = new MedicalClient(walletKeypair, { heliusApiKey: "your-key", cluster: "devnet" });
 
-PASS  aggregate_gradient  gradient=42 -> 42
+const dataset = await client.registerDataset({
+  datasetId: 1n, diseaseCode: 340n /* C34 lung cancer */,
+  sampleCount: 5000n, ageMean: 580n /* 58.0 yrs */, genderFemale: 40n, dataModality: 2n /* imaging */,
+});
 
-4/4 passing
+await client.checkCompatibility({
+  datasetPda: dataset.datasetPda,
+  minSamples: 1000n, ageMin: 500n, ageMax: 700n, modality: 2n,
+});
 ```
 
 ---
 
 ## Regulatory position
 
-Designed for GDPR Article 9 and HIPAA compatibility. Raw patient data never leaves the hospital. Only encrypted aggregate metadata enters the system. MPC produces only non-reversible results. *Not legal advice.*
+Designed with GDPR Article 9 / HIPAA compatibility in mind — raw patient data never leaves the hospital, only encrypted profile metadata reaches the chain, and MPC produces a non-reversible outcome. *Not legal advice.*
 
 ---
 
-## Roadmap
-
-| Version | Status | Description |
-|---|---|---|
-| v0.1 | Current | 3 circuits on Solana devnet |
-| v0.2 | Planned | On-chain hospital registry |
-| v0.3 | Planned | Multi-party federated learning across n hospitals |
-| v1.0 | Planned | Mainnet, token-gated access |
-
----
-
-## Stress test (parallel execution)
-
-10 concurrent `match_dataset` transactions, 4 at a time, alternating MATCH/NO-MATCH cases,
-on Solana devnet.
-
-```
-=== 10/10 PASS in 16.9s ===
-```
-
----
 ## Related projects
 
 | Project | Description |
 |---|---|
-| [Trading Dark Pool](https://github.com/anoadder-ship-it/darkpool-circuits) | Encrypted order matching |
-| [Supply Chain Darkpool](https://github.com/anoadder-ship-it/supply-chain-circuits) | Encrypted inventory + carbon credits |
+| [Trading Darkpool](https://github.com/anoadder-ship-it/darkpool-circuits) | Encrypted order matching |
+| [Supply Chain Darkpool](https://github.com/anoadder-ship-it/supply-chain-circuits) | Encrypted inventory matching |
 | [Chip Marketplace](https://github.com/anoadder-ship-it/chip-circuits) | Encrypted semiconductor marketplace |
 | [arcium-darkpool-sdk](https://www.npmjs.com/package/arcium-darkpool-sdk) | TypeScript SDK for all four darkpools |
 

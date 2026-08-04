@@ -1,23 +1,18 @@
 # Arcium Confidential Darkpool Suite — Handleiding
 
-**Dark Matter Labs** | v0.2.0 | Solana Devnet
+**Dark Matter Labs** | v0.3.3 (SDK) | Solana Devnet
 
 ---
 
 ## Wat is dit?
 
-Vier versleutelde darkpools op Solana. Invoer wordt versleuteld voordat het de keten raakt. Arcium MPC-nodes berekenen het resultaat zonder de echte waarden te zien.
+Vier versleutelde darkpools op Solana: Trading, Medical, Supply Chain, Chip Marketplace. Invoer wordt versleuteld voordat het de keten raakt. Arcium MPC-nodes berekenen het resultaat zonder de echte waarden te zien.
 
 ---
 
 ## Deel 1: Live demo
 
-**URL:** https://anoadder-ship-it.github.io/darkpool-demo-
-
-1. Installeer Phantom wallet: https://phantom.app
-2. Stel Phantom in op Devnet: tandwiel > Developer Settings > Network > Devnet
-3. Haal gratis SOL op: https://faucet.solana.com
-4. Open de demo, connect Phantom, klik Encrypt & match
+Een zelfstandige HTML-demo (`demo.html`) zit meegepakt in het npm-pakket zelf en werkt direct in de browser, geen build-stap nodig. Als er ook een losse GitHub Pages-versie bestaat, controleer eerst of die nog actueel is voordat je erop vertrouwt — deze handleiding is net herschreven omdat de vorige versie al lang niet meer klopte, en dat soort losse deploys verouderen het snelst.
 
 ---
 
@@ -27,128 +22,104 @@ Vier versleutelde darkpools op Solana. Invoer wordt versleuteld voordat het de k
 npm install arcium-darkpool-sdk
 ```
 
-### Trading
+Elke pool heeft zijn eigen clientklasse — geen gedeelde `DarkpoolClient` met een Anchor-IDL; de SDK bouwt instructies zelf op uit een berekende discriminator, precies om nooit stil te kunnen afwijken van het gedeployde binary.
 
+### Trading
 ```typescript
-import { DarkpoolClient } from "arcium-darkpool-sdk";
-const client = await DarkpoolClient.create({ programId: "h6zsnHt28...", heliusApiKey: "...", cluster: "devnet" }, keypair, idl);
-const result = await client.matchOrders({ buyBid: 100n, sellBid: 95n });
-console.log(result.matched); // true
+import { TradingClient } from "arcium-darkpool-sdk";
+
+const client = new TradingClient(keypair, { heliusApiKey: "...", cluster: "devnet" });
+const buy  = await client.placeOrder({ orderId: 1n, assetId: 3n, isBuy: true,  bid: 110n, size: 50n, expiresAt: 0n });
+const sell = await client.placeOrder({ orderId: 2n, assetId: 3n, isBuy: false, bid: 100n, size: 30n, expiresAt: 0n });
+await client.matchOrders({ buyOrderPda: buy.orderPda, sellOrderPda: sell.orderPda });
 ```
 
 ### Medical
-
 ```typescript
-const result = await client.matchDataset({
-  diseaseCode: 340n, sampleCount: 5000n, ageMean: 580n, genderFemale: 40n, dataModality: 2n,
-  queryDisease: 340n, minSamples: 1000n, ageMin: 500n, ageMax: 700n, queryModality: 2n,
+import { MedicalClient } from "arcium-darkpool-sdk";
+
+const client = new MedicalClient(keypair, { heliusApiKey: "...", cluster: "devnet" });
+const dataset = await client.registerDataset({
+  datasetId: 1n, diseaseCode: 340n, sampleCount: 5000n, ageMean: 580n, genderFemale: 40n, dataModality: 2n,
 });
-console.log(result.compatible, result.score.toString()); // true, "100"
+await client.checkCompatibility({ datasetPda: dataset.datasetPda, minSamples: 1000n, ageMin: 500n, ageMax: 700n, modality: 2n });
 ```
 
 ### Supply chain
-
 ```typescript
-const result = await client.matchSupply({
-  materialCode: 1001n, quantity: 50000n, qualityGrade: 85n, pricePerUnit: 150n, deliveryDays: 7n, supplyRegion: 1n,
-  reqMaterial: 1001n, minQuantity: 10000n, minQuality: 80n, maxPrice: 200n, maxDelivery: 10n, reqRegion: 1n,
-});
-console.log(result.matched, result.score.toString()); // true, "96"
+import { SupplyChainClient } from "arcium-darkpool-sdk";
+
+const client = new SupplyChainClient(keypair, { heliusApiKey: "...", cluster: "devnet" });
+const supply = await client.registerSupply({ offerId: 1n, materialId: 1001n, isSupply: true, quantity: 50000n, unitPrice: 150n, expiresAt: 0n });
+const demand = await client.registerSupply({ offerId: 2n, materialId: 1001n, isSupply: false, quantity: 10000n, unitPrice: 200n, expiresAt: 0n });
+await client.matchPair({ supplyOfferPda: supply.offerPda, demandOfferPda: demand.offerPda });
 ```
 
 ### Chip marketplace
-
 ```typescript
-import { ChipType, ChipCondition, Region, CertLevel } from "arcium-darkpool-sdk";
-const result = await client.matchChip({
-  chipType: BigInt(ChipType.H100), quantity: 10n, condition: BigInt(ChipCondition.New),
-  pricePerUnit: 3500000n, deliveryDays: 14n, listRegion: BigInt(Region.EU), certLevel: BigInt(CertLevel.Datacenter),
-  reqChipType: BigInt(ChipType.H100), minQuantity: 5n, maxCondition: BigInt(ChipCondition.Used),
-  maxPrice: 4000000n, maxDelivery: 30n, reqRegion: BigInt(Region.EU), minCert: BigInt(CertLevel.Datacenter),
-});
-console.log(result.matched, result.score.toString()); // true, "98"
+import { ChipClient } from "arcium-darkpool-sdk";
+
+const client = new ChipClient(keypair, { heliusApiKey: "...", cluster: "devnet", moerasPoolAccount: "<deployment-specifiek>" });
+const supply = await client.registerChip({ offerId: 1n, chipType: 1001n, isSupply: true, volume: 10n, unitPrice: 3500000n, expiresAt: 0n });
+const demand = await client.registerChip({ offerId: 2n, chipType: 1001n, isSupply: false, volume: 5n, unitPrice: 4000000n, expiresAt: 0n });
+await client.matchPair({ supplyOfferPda: supply.offerPda, demandOfferPda: demand.offerPda });
 ```
 
----
-
-## Deel 3: Eigen darkpool bouwen
-
-```bash
-git clone https://github.com/anoadder-ship-it/darkpool-template
-./darkpool-template/new-darkpool.sh mijnpool
-```
-
-1. Bewerk encrypted-ixs/src/lib.rs (circuit logica)
-2. FEXBash -c "arcium build --skip-keys-sync"
-3. solana program deploy target/deploy/mijnpool.so
-4. ts-node scripts/init-mxe.ts
-5. node scripts/test-mijnpool.js
+Volledige API en verklaring van de per-record-architectuur: zie [README.md](../README.md) en de [SDK-README](https://www.npmjs.com/package/arcium-darkpool-sdk).
 
 ---
 
-## Deel 4: Codes en enums
+## Deel 3: Codes en enums
 
-### Chiptypen
-- 1001=H100, 1002=H200, 1003=GB200, 1004=A100, 1005=L40S
-- 2001=MI300X, 2002=MI250
-- 3001=Gaudi3, 3002=Gaudi2
-- 9001=GPU, 9002=CPU, 9003=ASIC, 9004=FPGA
+De demo (`demo.html` in de SDK) heeft uitgebreide, volledige lijsten per categorie — 111 aandoeningen (alle ICD-10-hoofdstukken), 43 grondstoffen, 26 chiptypes, 15 datamodaliteiten, 11 regio's, 8 conditie-opties — plus een "+"-knop om er zelf iets aan toe te voegen. Gebruik die als naslagwerk in plaats van een kopie hier te onderhouden (die loopt anders gegarandeerd weer uit de pas). Een paar illustratieve waarden:
 
-### Conditie: 1=Nieuw, 2=Refurbished, 3=Gebruikt
-
-### Regio: 1=EU, 2=VS, 3=Azie, 4=Globaal
-
-### Certificaat: 1=Datacenter, 2=Workstation, 3=Consumer
-
-### Materiaal: 1001=Staal, 1002=Aluminium, 1003=Koper, 2001=Chips
-
-### Datamodaliteit: 1=Genomisch, 2=Beeldvorming, 3=Lab, 4=Klinisch
+- Chiptype: `1001`=H100, `1002`=H200, `1003`=GB200, `2001`=MI300X, `3001`=Gaudi3
+- Materiaal: `1001`=Staal, `1002`=Aluminium, `1003`=Koper, `2001`=Halfgeleiders
+- Datamodaliteit: `1`=Genomisch, `2`=Beeldvorming, `3`=Lab, `4`=Klinisch
 
 ---
 
-## Deel 5: Bekende bugs en oplossingen
+## Deel 4: Bekende bugs en oplossingen
 
-### declare_id! overschreven
-Altijd bouwen met: arcium build --skip-keys-sync
+### `declare_id!` kan stilzwijgend afwijken
+Na een `touch`+rebuild-cyclus altijd `grep declare_id!` tegen het bekende juiste adres controleren vóór je deployt — dit is een bevestigd, herhaald voorgekomen risico op dit toolchain, niet incidenteel.
 
-### anchor.workspace verkeerd program ID
-```typescript
-IDL.address = PROGRAM_ID.toBase58(); // voor new anchor.Program(IDL, provider)
-```
+### Root vs. submap `build/`-verwarring
+Anchor-macro's lezen circuit-artefacten uit de workspace-ROOT `build/`-map, niet uit `<pool>_darkpool/build/`. Na elke circuitwijziging alle `<circuit_naam>.*`-bestanden kopiëren (niet alleen `.arcis`+`.hash` — ook `.idarc`, de daadwerkelijke signature). Zie [README_CIRCUITS.md](../README_CIRCUITS.md).
 
-### MXE init SizeMismatch
-CLI bug — gebruik TypeScript SDK initMxePart1 + initMxePart2. Zie scripts/init-mxe.ts
+### "already up-to-date" kan onterecht zijn
+Na een struct-/circuitwijziging altijd de timestamp van `build/*.so` en `build/*.arcis` verifiëren tegen het moment waarop je de build startte. Zo niet: forceer met `rm` + `touch` + opnieuw bouwen.
 
-### ts-node OOM
-Gebruik: NODE_OPTIONS="--max-old-space-size=8192" yarn ts-node
-Of compileer eerst met tsc en draai als plain node
+### Comp-def-signature bijwerken heeft geen los "update"-commando
+Procedure: `deactivate-computation-definition` → wachten op TTL (~400-500 slots) → `close-computation-definition` → opnieuw `init_<naam>_comp_def` draaien. Zie het projectgeheugen voor de exacte scripts en flags.
+
+### Arcium devnet-cluster 456 kan volledig vastlopen
+Bevestigd structureel probleem (cluster met te weinig nodes t.o.v. het aanbevolen minimum) — geen codefout aan onze kant. Check `arcium mempool 456`/`arcium execpool 456` om te bevestigen of het cluster-breed is; als dat zo is, gewoon later opnieuw proberen.
 
 ---
 
-## Deel 6: Program IDs (devnet)
+## Deel 5: Program IDs (devnet)
 
-- Trading:      h6zsnHt28NpeS94Ek3fQP1YEiu1WrpGT2pKynWZzKVX
-- Medical:      CZQBaJFJnGA2pyEnrfxCmsUewcHJLDGHgzrcVjomzDD4
-- Supply chain: 3HQHpSBSgYkx81E25bSJZVz4mGoW6nQFJWDtZL9fmMR4
-- Chip:         6xLjbo4yfc5j2CMu69DkycTJrGZttHzeqieXf2NPvu8o
+- Trading:      `Aoqbbr3V2PkzRcbiYzme8zmAKXbSQrEm88Wj9FwntQCj`
+- Medical:      `5wEVER7Xxtxs9mTpMG5EyP9ybrzGdkQM9pgBTLEeoj9x`
+- Supply chain: `9hx3ycp3sRmSGr76YTZPbhJjWqTiP9JR3fU8wUJAzbS4`
+- Chip:         `ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQgqi`
 - Cluster offset: 456
 
 **Multisig-beheer (Squads V2, 2-of-3):**
-- Multisig PDA: J6dar1yhhx8NPVYbRRF2EJXRnS7eD7J4NT6X2ohGfs1b
-- Vault PDA (index 0), upgrade authority van alle vier programma's: EmYvQBX7WPmLDnYEhSGRPv9wWf9whAEgLnZviSc4xWqY
-- Leden: HnQPCEiCTT8fzvPpRpz5J3fxsL3vELRVuaqfVFM154Ly, DDzVGAfzrFCu5QEFstv2KNHsxRTgQVAC6nSqp1PWh46d, 4sRKi6mErV1fJCXNyY1RevU7Gv29gFJw82frweK86bmx
+- Multisig PDA: `J6dar1yhhx8NPVYbRRF2EJXRnS7eD7J4NT6X2ohGfs1b`
+- Vault PDA (index 0), upgrade authority van alle vier programma's: `EmYvQBX7WPmLDnYEhSGRPv9wWf9whAEgLnZviSc4xWqY`
+- Leden: `HnQPCEiCTT8fzvPpRpz5J3fxsL3vELRVuaqfVFM154Ly`, `DDzVGAfzrFCu5QEFstv2KNHsxRTgQVAC6nSqp1PWh46d`, `4sRKi6mErV1fJCXNyY1RevU7Gv29gFJw82frweK86bmx`
+
+Bevestigd correct en actief (opnieuw geverifieerd on-chain, augustus 2026).
 
 ---
 
-## Deel 7: Multisig Upgrade Procedure
+## Deel 6: Multisig Upgrade Procedure
 
-Alle vier darkpool-programma's staan onder een Squads V2 2-of-3 multisig.
-Geen enkele upgrade kan door een persoon alleen worden uitgevoerd — er zijn
-altijd 2 van de 3 leden nodig. Volledige, geverifieerde procedure hieronder
-(bewezen op alle vier programma's, 15 juli 2026).
+Alle vier darkpool-programma's staan onder een Squads V2 2-of-3 multisig. Geen enkele upgrade kan door één persoon alleen worden uitgevoerd.
 
-**Tool:** `~/upgrade-tool/upgrade-tool.html`, draaiend via
-`python3 -m http.server 8898` op `http://localhost:8898/upgrade-tool.html`.
+**Tool:** `~/upgrade-tool/upgrade-tool.html`, draaiend via `python3 -m http.server 8898` op `http://localhost:8898/upgrade-tool.html`.
 
 ```mermaid
 flowchart TD
@@ -166,15 +137,12 @@ flowchart TD
 
 **Stappen:**
 
-1. `solana program write-buffer target/deploy/<naam>.so --url https://api.devnet.solana.com`
-   → geeft nieuw buffer-adres
-2. `solana program set-buffer-authority <BUFFER> --new-buffer-authority EmYvQBX7WPmLDnYEhSGRPv9wWf9whAEgLnZviSc4xWqY --url https://api.devnet.solana.com`
-3. Buffer-adres invullen in de dropdown van `upgrade-tool.html` (bewerk de
-   `<option value="PROGRAM_ID|BUFFER_ADRES">`-regel; maak eerst een backup)
+1. `solana program write-buffer target/deploy/<naam>.so --keypair ~/.config/solana/id.json --url <rpc>` (géén expliciete `--buffer-authority` meegeven — dat geeft een "missing signature"-fout; de buffer krijgt standaard de payer als authority, prima aangezien stap 2 dit toch overzet)
+2. `solana program set-buffer-authority <BUFFER> --new-buffer-authority EmYvQBX7WPmLDnYEhSGRPv9wWf9whAEgLnZviSc4xWqY --keypair ~/.config/solana/id.json --url <rpc>`
+3. Buffer-adres invullen in `upgrade-tool.html` — de dropdown vult automatisch het juiste program-ID in, jij vult zelf het net aangemaakte buffer-adres in
 4. Browser: Connect Phantom (lid 1) → **1. Voorstel aanmaken**
 5. **2. Goedkeuren (huidig account)** — 1e goedkeuring
-6. Wissel Phantom naar een ander lid → Connect Phantom opnieuw →
-   **2. Goedkeuren (huidig account)** — 2e goedkeuring
+6. Wissel Phantom naar een ander lid → Connect Phantom opnieuw → **2. Goedkeuren (huidig account)** — 2e goedkeuring
 7. **3. Uitvoeren**
 
 **Bekende foutcodes:**
@@ -182,24 +150,20 @@ flowchart TD
 | Fout | Betekenis | Oplossing |
 |---|---|---|
 | `Custom:6008` bij Uitvoeren | `InvalidProposalStatus` — nog niet 2/2 goedkeuringen | Tweede, ander lid laten goedkeuren |
-| `Custom:6008` bij Goedkeuren | Verkeerde knop ingedrukt (was eigenlijk Uitvoeren) | Controleer welke instructie de browserconsole logt |
+| `InvalidAccountData` | Verkeerd/verouderd program-ID of buffer-adres ingevuld (dropdown-preset kan stale zijn) | Handmatig de correcte, huidige waarden invullen i.p.v. op de preset te vertrouwen |
 | `IncorrectProgramId` | Buffer-adres bestaat niet (meer) op devnet | Nieuw buffer aanmaken (stap 1-2), verifiëren met `getAccountInfo` |
 
-Diagnostische scripts (voorstelstatus checken, transactielogs uitlezen,
-buffer verifiëren) staan in `UPGRADE-PROCEDURE.md` in de root van
-`solana_darkpool` op de DGX Spark.
+Voor `solana program set-upgrade-authority` (los van deze buffer-flow, bijv. om de authority direct over te dragen) is `--skip-new-upgrade-authority-signer-check` nodig als de nieuwe authority niet lokaal kan meetekenen — anders krijg je "missing signature for supplied pubkey".
 
 ---
 
-## Deel 8: Links
+## Deel 7: Links
 
-- Demo: https://anoadder-ship-it.github.io/darkpool-demo-
 - npm: https://www.npmjs.com/package/arcium-darkpool-sdk
-- Template: https://github.com/anoadder-ship-it/darkpool-template
-- Blogpost: https://paragraph.com/@darkpool
 - Arcium docs: https://docs.arcium.com
 - Faucet: https://faucet.solana.com
+- GitHub: https://github.com/anoadder-ship-it/darkpool-circuits
 
 ---
 
-*Dark Matter Labs — anoadder@gmail.com*
+*Dark Matter Labs*
