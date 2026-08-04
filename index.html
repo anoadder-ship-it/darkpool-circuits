@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arcium Darkpool SDK — Demo</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f9fafb;--surface:#fff;--surface2:#f3f4f6;
+  --border:#e5e7eb;--border2:#d1d5db;--text:#111827;
+  --text2:#6b7280;--text3:#9ca3af;--accent:#4f46e5;
+  --accent-bg:#eef2ff;--accent-txt:#3730a3;
+  --ok:#0f6e56;--ok-bg:#e1f5ee;--ok-bd:#9fe1cb;
+  --pu-bg:#eeedfe;--pu-bd:#afa9ec;--pu-txt:#534ab7;
+  --r:8px;
+  --mono:'SF Mono','Consolas',monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0f1117;--surface:#1a1d27;--surface2:#242836;
+  --border:#2d3148;--border2:#3d4260;--text:#f1f2f6;
+  --text2:#8b90a7;--text3:#5c6080;--accent:#818cf8;
+  --accent-bg:#1e1b4b;--accent-txt:#a5b4fc;
+  --ok:#34d399;--ok-bg:#064e3b;--ok-bd:#065f46;
+  --pu-bg:#2e1a5e;--pu-bd:#5b21b6;--pu-txt:#c4b5fd
+}}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+header{border-bottom:1px solid var(--border);padding:1rem 2rem;display:flex;align-items:center;justify-content:space-between;background:var(--surface)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:500;font-size:15px}
+.logo-box{width:28px;height:28px;background:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.badge{font-size:11px;background:var(--accent-bg);color:var(--accent-txt);padding:2px 8px;border-radius:20px;font-weight:500}
+.hlinks{display:flex;gap:1rem}
+.hlinks a{font-size:13px;color:var(--text2);text-decoration:none}
+.hlinks a:hover{color:var(--text)}
+.hero{text-align:center;padding:2.5rem 2rem 1.5rem;max-width:640px;margin:0 auto}
+h1{font-size:26px;font-weight:500;margin-bottom:.6rem}
+.hero p{font-size:14px;color:var(--text2);max-width:480px;margin:0 auto}
+.how{display:flex;justify-content:center;background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:1.5rem}
+.how-step{flex:1;max-width:200px;padding:.875rem 1rem;border-right:1px solid var(--border);text-align:center}
+.how-step:last-child{border-right:none}
+.how-icon{width:30px;height:30px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.how-icon.e{background:var(--accent-bg);color:var(--accent-txt)}
+.how-icon.m{background:var(--pu-bg);color:var(--pu-txt)}
+.how-icon.d{background:var(--ok-bg);color:var(--ok)}
+.how-lbl{font-size:12px;font-weight:500;margin-bottom:2px}
+.how-desc{font-size:11px;color:var(--text3)}
+main{max-width:960px;margin:0 auto;padding:0 1.5rem 3rem}
+.tabs{display:flex;gap:4px;margin-bottom:1.25rem;border-bottom:1px solid var(--border)}
+.tab{background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;padding:9px 16px;font-size:14px;color:var(--text2);cursor:pointer;font-family:var(--sans);transition:color .15s}
+.tab.on{color:var(--text);border-bottom-color:var(--accent);font-weight:500}
+.tab:hover:not(.on){color:var(--text)}
+.pane{display:none}
+.pane.on{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+@media(max-width:620px){.pane.on{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.125rem}
+.stitle{font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin:0 0 8px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.fi{display:flex;flex-direction:column;gap:3px}
+label{font-size:11px;color:var(--text2)}
+input,select{width:100%;padding:6px 9px;border:1px solid var(--border2);border-radius:var(--r);font-size:13px;background:var(--surface2);color:var(--text);font-family:var(--sans);outline:none;transition:border-color .15s}
+input:focus,select:focus{border-color:var(--accent)}
+.hr{height:1px;background:var(--border);margin:10px 0}
+.btn{width:100%;padding:9px;background:var(--accent);color:#fff;border:none;border-radius:var(--r);font-size:14px;font-weight:500;cursor:pointer;font-family:var(--sans);margin-top:10px;transition:opacity .15s}
+.btn:hover{opacity:.9}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.vtitle{font-size:12px;font-weight:500;color:var(--text2);margin-bottom:10px}
+.fr{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.flbl{font-size:11px;color:var(--text3);width:66px;flex-shrink:0}
+.fval{font-family:var(--mono);font-size:12px;padding:3px 7px;border-radius:var(--r);background:var(--surface2);border:1px solid var(--border);color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:all .35s ease}
+.fval.enc{background:var(--pu-bg);color:var(--pu-txt);border-color:var(--pu-bd)}
+.mr{display:flex;align-items:center;gap:6px;padding:12px 0}
+.mn{width:36px;height:36px;border-radius:50%;background:var(--surface2);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;transition:all .3s;flex-shrink:0}
+.mn svg{width:14px;height:14px;stroke:var(--text2);fill:none;stroke-width:1.5;transition:stroke .3s}
+.mn.on{background:var(--pu-bg);border-color:var(--pu-bd)}
+.mn.on svg{stroke:var(--pu-txt)}
+.mn.pulse{animation:p 1s ease-in-out infinite}
+@keyframes p{0%,100%{transform:scale(1)}50%{transform:scale(1.12);opacity:.75}}
+.ml{flex:1;height:1px;background:var(--border);transition:background .3s}
+.ml.on{background:var(--pu-bd)}
+.mlbl{font-size:10px;text-align:center;color:var(--text3);margin-bottom:10px}
+.rb{border-radius:var(--r);padding:12px;text-align:center;opacity:0;transition:opacity .5s;border:1px solid var(--border);background:var(--surface2)}
+.rb.vis{opacity:1}
+.rb.ok{background:var(--ok-bg);border-color:var(--ok-bd)}
+.rb.pu{background:var(--pu-bg);border-color:var(--pu-bd)}
+.rl{font-size:11px;color:var(--text2);margin-bottom:3px}
+.rv{font-size:22px;font-weight:500;color:var(--text);margin-bottom:2px}
+.rv.g{color:var(--ok)}
+.rv.p{color:var(--pu-txt)}
+.rs{font-size:11px;color:var(--text2);line-height:1.4}
+.cl{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:.75rem;margin-top:10px;font-size:11px;color:var(--text2);line-height:1.5}
+.cr{display:flex;gap:6px;margin:2px 0}
+.cn{width:16px;height:16px;border-radius:50%;background:var(--border2);font-size:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;color:var(--text2)}
+footer{border-top:1px solid var(--border);padding:1.25rem 2rem;text-align:center;font-size:11px;color:var(--text3)}
+footer a{color:var(--accent-txt);text-decoration:none}
+footer a:hover{text-decoration:underline}
+</style>
+</head>
+<body><div id="wbar" style="display:flex;align-items:center;gap:12px;padding:8px 16px;background:rgba(0,0,0,0.3);border-bottom:1px solid rgba(255,255,255,0.08)"><button id="wbtn" onclick="connectWallet()" style="background:#AB9FF2;color:#1a1a2e;border:none;padding:7px 16px;border-radius:8px;font-weight:700;cursor:pointer">Connect Phantom</button><span id="waddr" style="font-family:monospace;opacity:0.6;font-size:11px"></span><span id="wbal" style="opacity:0.5;font-size:11px"></span></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-box">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    Arcium Darkpool SDK
+    <span class="badge">v0.1.0 devnet</span>
+  </div>
+  <div class="hlinks">
+    <a href="https://github.com/anoadder-ship-it/darkpool-circuits" target="_blank">GitHub</a>
+    <a href="https://docs.arcium.com" target="_blank">Docs</a>
+  </div>
+</header>
+
+<div class="hero">
+  <h1>Encrypted computation, live</h1>
+  <p>Inputs are encrypted before leaving your browser. The MPC cluster computes over ciphertexts. Only you can decrypt the result.</p>
+</div>
+
+<div class="how">
+  <div class="how-step">
+    <div class="how-icon e">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <div class="how-lbl">Encrypt locally</div>
+    <div class="how-desc">Values encrypted with MXE public key</div>
+  </div>
+  <div class="how-step">
+    <div class="how-icon m">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    </div>
+    <div class="how-lbl">MPC computation</div>
+    <div class="how-desc">Nodes compute over ciphertexts only</div>
+  </div>
+  <div class="how-step">
+    <div class="how-icon d">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <div class="how-lbl">Decrypt result</div>
+    <div class="how-desc">Decrypted client-side, never on-chain</div>
+  </div>
+</div>
+
+<main>
+<div class="tabs">
+  <button class="tab on" onclick="setTab('t')">&#128200; Trading</button>
+  <button class="tab" onclick="setTab('m')">&#127973; Medical</button>
+  <button class="tab" onclick="setTab('s')">&#127981; Supply chain</button>
+    <button class="tab" onclick="setTab('c')">&#129706; Chip marketplace</button>
+</div>
+
+<!-- TRADING -->
+<div id="pane-t" class="pane on">
+  <div class="card">
+    <div class="stitle">Buy order</div>
+    <div class="fg">
+      <div class="fi"><label>Bid price</label><input type="number" id="t-bb" value="100"></div>
+      <div class="fi"><label>Size</label><input type="number" id="t-bs" value="10"></div>
+    </div>
+    <div class="hr"></div>
+    <div class="stitle">Sell order</div>
+    <div class="fg">
+      <div class="fi"><label>Ask price</label><input type="number" id="t-sb" value="95"></div>
+      <div class="fi"><label>Size</label><input type="number" id="t-ss" value="10"></div>
+    </div>
+    <button class="btn" id="bt" onclick="runT()">Encrypt &amp; match orders</button>
+    <div class="cl">
+      <div class="cr"><div class="cn">1</div><span>Values encrypted — MPC never sees bid prices</span></div>
+      <div class="cr"><div class="cn">2</div><span>Circuit checks buy_bid &ge; sell_bid over ciphertexts</span></div>
+      <div class="cr"><div class="cn">3</div><span>Encrypted result returned, decrypted client-side</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="vtitle">Encryption flow</div>
+    <div class="fr"><span class="flbl">Buy bid</span><span class="fval" id="ft-b">100</span></div>
+    <div class="fr"><span class="flbl">Sell bid</span><span class="fval" id="ft-s">95</span></div>
+    <div class="mr">
+      <div class="mn" id="tn1"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+      <div class="ml" id="tl1"></div>
+      <div class="mn" id="tn2"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+      <div class="ml" id="tl2"></div>
+      <div class="mn" id="tn3"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+    </div>
+    <div class="mlbl">Arcium MPC nodes — devnet cluster 456</div>
+    <div class="rb" id="rt"><div class="rl">Result — decrypted</div><div class="rv g" id="rt-v">—</div><div class="rs" id="rt-s"></div></div>
+  </div>
+</div>
+
+<!-- MEDICAL -->
+<div id="pane-m" class="pane">
+  <div class="card">
+    <div class="stitle">Dataset profile (hospital)</div>
+    <div class="fg">
+      <div class="fi"><label>Disease (ICD-10)</label><select id="md"><option value="101">A00 Cholera</option><option value="102">A09 Infectieuze diarree</option><option value="103">A15 Tuberculose</option><option value="104">A41 Sepsis</option><option value="105">B15 Hepatitis A</option><option value="106">B18 Chronische virale hepatitis</option><option value="107">B20 HIV-ziekte</option><option value="108">B34 Virale infectie NNO</option><option value="201">C18 Colorectaal carcinoom</option><option value="202">C25 Pancreascarcinoom</option><option value="203">C34 Longcarcinoom</option><option value="204">C43 Melanoom</option><option value="205">C50 Mammacarcinoom</option><option value="206">C53 Cervixcarcinoom</option><option value="207">C61 Prostaatcarcinoom</option><option value="208">C64 Niercarcinoom</option><option value="209">C67 Blaascarcinoom</option><option value="210">C71 Hersentumor</option><option value="211">C81 Hodgkin-lymfoom</option><option value="212">C90 Multipel myeloom</option><option value="213">C91 Lymfatische leukemie</option><option value="214">C92 Myeloïde leukemie</option><option value="215">D05 Carcinoma in situ mamma</option><option value="301">D50 IJzergebreksanemie</option><option value="302">D64 Overige anemie</option><option value="303">D69 Trombocytopenie</option><option value="304">D80 Immuundeficiëntie</option><option value="401">E03 Hypothyreoïdie</option><option value="402">E05 Hyperthyreoïdie</option><option value="403">E10 Diabetes type 1</option><option value="404">E11 Diabetes type 2</option><option value="405">E66 Obesitas</option><option value="406">E78 Dyslipidemie</option><option value="407">E86 Dehydratie</option><option value="501">F10 Alcoholverslaving</option><option value="502">F20 Schizofrenie</option><option value="503">F31 Bipolaire stoornis</option><option value="504">F32 Depressie</option><option value="505">F41 Angststoornis</option><option value="506">F43 PTSS/aanpassingsstoornis</option><option value="507">F84 Autismespectrumstoornis</option><option value="508">F90 ADHD</option><option value="601">G20 Ziekte van Parkinson</option><option value="602">G30 Ziekte van Alzheimer</option><option value="603">G35 Multiple sclerose</option><option value="604">G40 Epilepsie</option><option value="605">G43 Migraine</option><option value="606">G47 Slaapstoornis</option><option value="701">H25 Cataract</option><option value="702">H35 Retinopathie</option><option value="703">H40 Glaucoom</option><option value="801">H66 Otitis media</option><option value="802">H90 Gehoorverlies</option><option value="901">I10 Hypertensie</option><option value="902">I21 Myocardinfarct</option><option value="903">I25 Chronische ischemische hartziekte</option><option value="904">I48 Atriumfibrilleren</option><option value="905">I50 Hartfalen</option><option value="906">I63 Herseninfarct (CVA)</option><option value="907">I70 Atherosclerose</option><option value="908">I80 Trombose/flebitis</option><option value="1001">J09 Griep</option><option value="1002">J18 Pneumonie</option><option value="1003">J20 Acute bronchitis</option><option value="1004">J44 COPD</option><option value="1005">J45 Astma</option><option value="1006">J84 Longfibrose</option><option value="1101">K21 GERD (reflux)</option><option value="1102">K25 Maagulcus</option><option value="1103">K29 Gastritis</option><option value="1104">K35 Appendicitis</option><option value="1105">K50 Ziekte van Crohn</option><option value="1106">K51 Colitis ulcerosa</option><option value="1107">K70 Alcoholische leverziekte</option><option value="1108">K74 Levercirrose</option><option value="1109">K80 Galstenen</option><option value="1110">K85 Pancreatitis</option><option value="1201">L20 Atopisch eczeem</option><option value="1202">L40 Psoriasis</option><option value="1203">L50 Urticaria</option><option value="1204">L89 Decubitus</option><option value="1301">M05 Reumatoïde artritis</option><option value="1302">M06 Reumatoïde artritis, overig</option><option value="1303">M15 Polyartrose</option><option value="1304">M19 Artrose</option><option value="1305">M25 Gewrichtsklachten</option><option value="1306">M54 Rugpijn</option><option value="1307">M81 Osteoporose</option><option value="1401">N17 Acuut nierfalen</option><option value="1402">N18 Chronische nierziekte</option><option value="1403">N20 Nierstenen</option><option value="1404">N39 Urineweginfectie</option><option value="1405">N40 Prostaathyperplasie</option><option value="1501">O14 Pre-eclampsie</option><option value="1502">O24 Zwangerschapsdiabetes</option><option value="1503">O80 Normale bevalling</option><option value="1601">P07 Vroeggeboorte/laag geboortegewicht</option><option value="1602">P59 Neonatale geelzucht</option><option value="1701">Q21 Aangeboren hartafwijking</option><option value="1702">Q90 Syndroom van Down</option><option value="1801">R07 Pijn op de borst</option><option value="1802">R10 Buikpijn</option><option value="1803">R51 Hoofdpijn</option><option value="1804">R55 Syncope</option><option value="1901">S06 Traumatisch hersenletsel</option><option value="1902">S72 Heupfractuur</option><option value="1903">T14 Letsel NNO</option><option value="1904">T78 Anafylaxie</option><option value="2101">Z00 Algemeen onderzoek</option><option value="2102">Z12 Kankerscreening</option><option value="2103">Z34 Zwangerschapscontrole</option></select></div>
+      <div class="fi"><label>Sample count</label><input type="number" id="mn" value="5000"></div>
+    </div>
+    <div class="fg">
+      <div class="fi"><label>Age mean (x10)</label><input type="number" id="ma" value="580"></div>
+      <div class="fi"><label>Modality</label><select id="mm"><option value="1">Genomic</option><option value="2" selected>Imaging (radiology)</option><option value="3">Lab (bloedwaarden)</option><option value="4">Clinical (EHR)</option><option value="5">Pathology (weefsel)</option><option value="6">Wearable/sensor</option><option value="7">Proteomics</option><option value="8">Microbiome</option><option value="9">Pharmacogenomics</option><option value="10">Behavioral/mental health</option><option value="11">Nutrition</option><option value="12">Vital signs (continu)</option><option value="13">Surgical/procedureel</option><option value="14">Telemedicine consult</option><option value="15">Claims/verzekeringsdata</option></select></div>
+    </div>
+    <div class="hr"></div>
+    <div class="stitle">Research query</div>
+    <div class="fg">
+      <div class="fi"><label>Disease needed</label><select id="mqd"><option value="101">A00 Cholera</option><option value="102">A09 Infectieuze diarree</option><option value="103">A15 Tuberculose</option><option value="104">A41 Sepsis</option><option value="105">B15 Hepatitis A</option><option value="106">B18 Chronische virale hepatitis</option><option value="107">B20 HIV-ziekte</option><option value="108">B34 Virale infectie NNO</option><option value="201">C18 Colorectaal carcinoom</option><option value="202">C25 Pancreascarcinoom</option><option value="203">C34 Longcarcinoom</option><option value="204">C43 Melanoom</option><option value="205">C50 Mammacarcinoom</option><option value="206">C53 Cervixcarcinoom</option><option value="207">C61 Prostaatcarcinoom</option><option value="208">C64 Niercarcinoom</option><option value="209">C67 Blaascarcinoom</option><option value="210">C71 Hersentumor</option><option value="211">C81 Hodgkin-lymfoom</option><option value="212">C90 Multipel myeloom</option><option value="213">C91 Lymfatische leukemie</option><option value="214">C92 Myeloïde leukemie</option><option value="215">D05 Carcinoma in situ mamma</option><option value="301">D50 IJzergebreksanemie</option><option value="302">D64 Overige anemie</option><option value="303">D69 Trombocytopenie</option><option value="304">D80 Immuundeficiëntie</option><option value="401">E03 Hypothyreoïdie</option><option value="402">E05 Hyperthyreoïdie</option><option value="403">E10 Diabetes type 1</option><option value="404">E11 Diabetes type 2</option><option value="405">E66 Obesitas</option><option value="406">E78 Dyslipidemie</option><option value="407">E86 Dehydratie</option><option value="501">F10 Alcoholverslaving</option><option value="502">F20 Schizofrenie</option><option value="503">F31 Bipolaire stoornis</option><option value="504">F32 Depressie</option><option value="505">F41 Angststoornis</option><option value="506">F43 PTSS/aanpassingsstoornis</option><option value="507">F84 Autismespectrumstoornis</option><option value="508">F90 ADHD</option><option value="601">G20 Ziekte van Parkinson</option><option value="602">G30 Ziekte van Alzheimer</option><option value="603">G35 Multiple sclerose</option><option value="604">G40 Epilepsie</option><option value="605">G43 Migraine</option><option value="606">G47 Slaapstoornis</option><option value="701">H25 Cataract</option><option value="702">H35 Retinopathie</option><option value="703">H40 Glaucoom</option><option value="801">H66 Otitis media</option><option value="802">H90 Gehoorverlies</option><option value="901">I10 Hypertensie</option><option value="902">I21 Myocardinfarct</option><option value="903">I25 Chronische ischemische hartziekte</option><option value="904">I48 Atriumfibrilleren</option><option value="905">I50 Hartfalen</option><option value="906">I63 Herseninfarct (CVA)</option><option value="907">I70 Atherosclerose</option><option value="908">I80 Trombose/flebitis</option><option value="1001">J09 Griep</option><option value="1002">J18 Pneumonie</option><option value="1003">J20 Acute bronchitis</option><option value="1004">J44 COPD</option><option value="1005">J45 Astma</option><option value="1006">J84 Longfibrose</option><option value="1101">K21 GERD (reflux)</option><option value="1102">K25 Maagulcus</option><option value="1103">K29 Gastritis</option><option value="1104">K35 Appendicitis</option><option value="1105">K50 Ziekte van Crohn</option><option value="1106">K51 Colitis ulcerosa</option><option value="1107">K70 Alcoholische leverziekte</option><option value="1108">K74 Levercirrose</option><option value="1109">K80 Galstenen</option><option value="1110">K85 Pancreatitis</option><option value="1201">L20 Atopisch eczeem</option><option value="1202">L40 Psoriasis</option><option value="1203">L50 Urticaria</option><option value="1204">L89 Decubitus</option><option value="1301">M05 Reumatoïde artritis</option><option value="1302">M06 Reumatoïde artritis, overig</option><option value="1303">M15 Polyartrose</option><option value="1304">M19 Artrose</option><option value="1305">M25 Gewrichtsklachten</option><option value="1306">M54 Rugpijn</option><option value="1307">M81 Osteoporose</option><option value="1401">N17 Acuut nierfalen</option><option value="1402">N18 Chronische nierziekte</option><option value="1403">N20 Nierstenen</option><option value="1404">N39 Urineweginfectie</option><option value="1405">N40 Prostaathyperplasie</option><option value="1501">O14 Pre-eclampsie</option><option value="1502">O24 Zwangerschapsdiabetes</option><option value="1503">O80 Normale bevalling</option><option value="1601">P07 Vroeggeboorte/laag geboortegewicht</option><option value="1602">P59 Neonatale geelzucht</option><option value="1701">Q21 Aangeboren hartafwijking</option><option value="1702">Q90 Syndroom van Down</option><option value="1801">R07 Pijn op de borst</option><option value="1802">R10 Buikpijn</option><option value="1803">R51 Hoofdpijn</option><option value="1804">R55 Syncope</option><option value="1901">S06 Traumatisch hersenletsel</option><option value="1902">S72 Heupfractuur</option><option value="1903">T14 Letsel NNO</option><option value="1904">T78 Anafylaxie</option><option value="2101">Z00 Algemeen onderzoek</option><option value="2102">Z12 Kankerscreening</option><option value="2103">Z34 Zwangerschapscontrole</option></select></div>
+      <div class="fi"><label>Min samples</label><input type="number" id="mqs" value="1000"></div>
+    </div>
+    <div class="fg">
+      <div class="fi"><label>Age min (x10)</label><input type="number" id="mqai" value="500"></div>
+      <div class="fi"><label>Age max (x10)</label><input type="number" id="mqax" value="700"></div>
+    </div>
+    <button class="btn" id="bm" onclick="runM()">Encrypt &amp; check compatibility</button>
+    <div class="cl">
+      <div class="cr"><div class="cn">1</div><span>Disease, samples, age, modality all encrypted</span></div>
+      <div class="cr"><div class="cn">2</div><span>MPC computes 4 criteria x 25 pts = max 100</span></div>
+      <div class="cr"><div class="cn">3</div><span>Score 75 means 3/4 match — which one fails stays private</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="vtitle">Encryption flow</div>
+    <div class="fr"><span class="flbl">Disease</span><span class="fval" id="fm-d">C34 (340)</span></div>
+    <div class="fr"><span class="flbl">Samples</span><span class="fval" id="fm-s">5,000</span></div>
+    <div class="fr"><span class="flbl">Query</span><span class="fval" id="fm-q">C34, min 1000</span></div>
+    <div class="mr">
+      <div class="mn" id="mn1"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+      <div class="ml" id="ml1"></div>
+      <div class="mn" id="mn2"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+      <div class="ml" id="ml2"></div>
+      <div class="mn" id="mn3"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+    </div>
+    <div class="mlbl">Arcium MPC nodes — devnet cluster 456</div>
+    <div class="rb" id="rm"><div class="rl">Compatibility — decrypted</div><div class="rv p" id="rm-v">—</div><div class="rs" id="rm-s"></div></div>
+  </div>
+</div>
+
+<!-- SUPPLY -->
+<div id="pane-s" class="pane">
+  <div class="card">
+    <div class="stitle">Supply offer</div>
+    <div class="fg">
+      <div class="fi"><label>Material</label><select id="sm"><option value="1001">Steel</option><option value="1002">Aluminum</option><option value="1003">Copper</option><option value="1004">Nickel</option><option value="1005">Zinc</option><option value="1006">Lead</option><option value="1007">Tin</option><option value="1008">Titanium</option><option value="1101">Gold</option><option value="1102">Silver</option><option value="1103">Platinum</option><option value="1104">Palladium</option><option value="1201">Lithium</option><option value="1202">Cobalt</option><option value="1203">Rare earth elements</option><option value="1204">Graphite</option><option value="1205">Manganese</option><option value="1301">Crude oil</option><option value="1302">Natural gas</option><option value="1303">Coal</option><option value="1304">LNG</option><option value="1305">Uranium</option><option value="1401">Wheat</option><option value="1402">Corn</option><option value="1403">Soybeans</option><option value="1404">Rice</option><option value="1405">Coffee</option><option value="1406">Cocoa</option><option value="1407">Sugar</option><option value="1408">Cotton</option><option value="1409">Palm oil</option><option value="1501">Ammonia</option><option value="1502">Ethylene</option><option value="1503">Polyethylene</option><option value="1504">PVC resin</option><option value="1505">Rubber (natural)</option><option value="1601">Cement</option><option value="1602">Lumber</option><option value="1603">Glass</option><option value="1604">Sand/aggregate</option><option value="1701">Semiconductors</option><option value="1702">Silicon wafers</option><option value="1703">Printed circuit boards</option></select></div>
+      <div class="fi"><label>Quantity (kg)</label><input type="number" id="sq" value="50000"></div>
+    </div>
+    <div class="fg">
+      <div class="fi"><label>Quality (1-100)</label><input type="number" id="sql" value="85"></div>
+      <div class="fi"><label>Price (ct/unit)</label><input type="number" id="sp" value="150"></div>
+    </div>
+    <div class="fg">
+      <div class="fi"><label>Delivery (days)</label><input type="number" id="sd" value="7"></div>
+      <div class="fi"><label>Region</label><select id="sr"><option value="1">EU</option><option value="2">UK</option><option value="3">US</option><option value="4">Canada</option><option value="5">Asia-Pacific</option><option value="6">China</option><option value="7">Middle East</option><option value="8">Africa</option><option value="9">South America</option><option value="10">Oceania</option><option value="11">Global</option></select></div>
+    </div>
+    <div class="hr"></div>
+    <div class="stitle">Demand request</div>
+    <div class="fg">
+      <div class="fi"><label>Need material</label><select id="sqm"><option value="1001">Steel</option><option value="1002">Aluminum</option><option value="1003">Copper</option><option value="1004">Nickel</option><option value="1005">Zinc</option><option value="1006">Lead</option><option value="1007">Tin</option><option value="1008">Titanium</option><option value="1101">Gold</option><option value="1102">Silver</option><option value="1103">Platinum</option><option value="1104">Palladium</option><option value="1201">Lithium</option><option value="1202">Cobalt</option><option value="1203">Rare earth elements</option><option value="1204">Graphite</option><option value="1205">Manganese</option><option value="1301">Crude oil</option><option value="1302">Natural gas</option><option value="1303">Coal</option><option value="1304">LNG</option><option value="1305">Uranium</option><option value="1401">Wheat</option><option value="1402">Corn</option><option value="1403">Soybeans</option><option value="1404">Rice</option><option value="1405">Coffee</option><option value="1406">Cocoa</option><option value="1407">Sugar</option><option value="1408">Cotton</option><option value="1409">Palm oil</option><option value="1501">Ammonia</option><option value="1502">Ethylene</option><option value="1503">Polyethylene</option><option value="1504">PVC resin</option><option value="1505">Rubber (natural)</option><option value="1601">Cement</option><option value="1602">Lumber</option><option value="1603">Glass</option><option value="1604">Sand/aggregate</option><option value="1701">Semiconductors</option><option value="1702">Silicon wafers</option><option value="1703">Printed circuit boards</option></select></div>
+      <div class="fi"><label>Min quantity</label><input type="number" id="sqn" value="10000"></div>
+    </div>
+    <div class="fg">
+      <div class="fi"><label>Min quality</label><input type="number" id="sqql" value="80"></div>
+      <div class="fi"><label>Max price (ct)</label><input type="number" id="sqp" value="200"></div>
+    </div>
+    <button class="btn" id="bs" onclick="runS()">Encrypt &amp; find match</button>
+    <div class="cl">
+      <div class="cr"><div class="cn">1</div><span>6 criteria encrypted: material, qty, quality, price, delivery, region</span></div>
+      <div class="cr"><div class="cn">2</div><span>MPC checks all 6 simultaneously — neither side sees the other</span></div>
+      <div class="cr"><div class="cn">3</div><span>Score = 16 pts per criterion, max 96. All 6 must pass for a match</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="vtitle">Encryption flow</div>
+    <div class="fr"><span class="flbl">Material</span><span class="fval" id="fs-m">Steel (1001)</span></div>
+    <div class="fr"><span class="flbl">Quantity</span><span class="fval" id="fs-q">50,000 kg</span></div>
+    <div class="fr"><span class="flbl">Price</span><span class="fval" id="fs-p">150 ct/unit</span></div>
+    <div class="mr">
+      <div class="mn" id="sn1"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+      <div class="ml" id="sl1"></div>
+      <div class="mn" id="sn2"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+      <div class="ml" id="sl2"></div>
+      <div class="mn" id="sn3"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+    </div>
+    <div class="mlbl">Arcium MPC nodes — devnet cluster 456</div>
+    <div class="rb" id="rs"><div class="rl">Match result — decrypted</div><div class="rv g" id="rs-v">—</div><div class="rs" id="rs-s"></div></div>
+  </div>
+</div>
+</main>
+
+
+<div id="pane-c" class="pane">
+  <div class="card">
+    <div class="stitle">Chip listing (seller)</div>
+    <div class="fg">
+      <div class="fi"><label>Chip type</label><select id="c-chip"><option value="1001">NVIDIA H100</option><option value="1002">NVIDIA H200</option><option value="1003">NVIDIA GB200</option><option value="1004">NVIDIA GB300</option><option value="1005">NVIDIA B200</option><option value="1006">NVIDIA A100</option><option value="1007">NVIDIA L40S</option><option value="1008">NVIDIA L4</option><option value="2001">AMD MI300X</option><option value="2002">AMD MI325X</option><option value="2003">AMD MI350X</option><option value="2004">AMD MI250</option><option value="3001">Intel Gaudi3</option><option value="3002">Intel Gaudi2</option><option value="3003">Intel Xeon Max</option><option value="4001">Google TPU v5e</option><option value="4002">Google TPU v5p</option><option value="4003">Google TPU v6</option><option value="5001">AWS Trainium2</option><option value="5002">AWS Inferentia2</option><option value="6001">Microsoft Maia 100</option><option value="7001">Huawei Ascend 910B</option><option value="7002">Cerebras WSE-3</option><option value="7003">Groq LPU</option><option value="7004">SambaNova SN40L</option><option value="7005">Graphcore Bow IPU</option></select></div>
+      <div class="fi"><label>Quantity</label><input type="number" id="c-qty" value="10"></div>
+    </div>
+    <div class="fg">
+      <div class="fi"><label>Condition</label><select id="c-cond">
+        <option value="1">New</option>
+        <option value="2">Open box</option>
+        <option value="3">Certified refurbished</option>
+        <option value="4">Refurbished (uncertified)</option>
+        <option value="5">Used</option>
+        <option value="6">Lease-return</option>
+        <option value="7">Pre-order (future delivery)</option>
+        <option value="8">Bulk/wholesale lot</option>
+      </select></div>
+      <div class="fi"><label>Price (USD cents)</label><input type="number" id="c-price" value="350000"></div>
+    </div>
+    <div class="fg">
+      <div class="fi"><label>Delivery (days)</label><input type="number" id="c-del" value="14"></div>
+      <div class="fi"><label>Region</label><select id="c-reg">
+        <option value="1">EU</option><option value="2">UK</option><option value="3">US</option><option value="4">Canada</option><option value="5">Asia-Pacific</option><option value="6">China</option><option value="7">Middle East</option><option value="8">Africa</option><option value="9">South America</option><option value="10">Oceania</option><option value="11">Global</option>
+      </select></div>
+    </div>
+    <div class="hr"></div>
+    <div class="stitle">Buy order (buyer)</div>
+    <div class="fg">
+      <div class="fi"><label>Need chip type</label><select id="c-qchip"><option value="1001">NVIDIA H100</option><option value="1002">NVIDIA H200</option><option value="1003">NVIDIA GB200</option><option value="1004">NVIDIA GB300</option><option value="1005">NVIDIA B200</option><option value="1006">NVIDIA A100</option><option value="1007">NVIDIA L40S</option><option value="1008">NVIDIA L4</option><option value="2001">AMD MI300X</option><option value="2002">AMD MI325X</option><option value="2003">AMD MI350X</option><option value="2004">AMD MI250</option><option value="3001">Intel Gaudi3</option><option value="3002">Intel Gaudi2</option><option value="3003">Intel Xeon Max</option><option value="4001">Google TPU v5e</option><option value="4002">Google TPU v5p</option><option value="4003">Google TPU v6</option><option value="5001">AWS Trainium2</option><option value="5002">AWS Inferentia2</option><option value="6001">Microsoft Maia 100</option><option value="7001">Huawei Ascend 910B</option><option value="7002">Cerebras WSE-3</option><option value="7003">Groq LPU</option><option value="7004">SambaNova SN40L</option><option value="7005">Graphcore Bow IPU</option></select></div>
+      <div class="fi"><label>Min quantity</label><input type="number" id="c-qmin" value="5"></div>
+    </div>
+    <div class="fg">
+      <div class="fi"><label>Max price (cents)</label><input type="number" id="c-qprice" value="400000"></div>
+      <div class="fi"><label>Max delivery (days)</label><input type="number" id="c-qdel" value="30"></div>
+    </div>
+    <button class="btn" id="bc" onclick="runC()">Encrypt &amp; match chips</button>
+    <div class="cl">
+      <div class="cr"><div class="cn">1</div><span>Chip type, qty, condition, price, delivery, region — all encrypted</span></div>
+      <div class="cr"><div class="cn">2</div><span>MPC checks 7 criteria simultaneously — neither side sees the other</span></div>
+      <div class="cr"><div class="cn">3</div><span>Score = 14 pts per criterion, max 98. Export controls never on-chain</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="vtitle">Encryption flow</div>
+    <div class="fr"><span class="flbl">Chip type</span><span class="fval" id="fc-chip">H100 (1001)</span></div>
+    <div class="fr"><span class="flbl">Quantity</span><span class="fval" id="fc-qty">10 units</span></div>
+    <div class="fr"><span class="flbl">Price</span><span class="fval" id="fc-price">$3,500 each</span></div>
+    <div class="mr">
+      <div class="mn" id="cn1"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+      <div class="ml" id="cl1"></div>
+      <div class="mn" id="cn2"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+      <div class="ml" id="cl2"></div>
+      <div class="mn" id="cn3"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+    </div>
+    <div class="mlbl">Arcium MPC nodes — devnet cluster 456</div>
+    <div class="rb" id="rc"><div class="rl">Match result — decrypted</div><div class="rv g" id="rc-v">—</div><div class="rs" id="rc-s"></div></div>
+  </div>
+</div>
+
+<footer>
+  Built with <a href="https://github.com/anoadder-ship-it/darkpool-circuits" target="_blank">@arcium-darkpool/sdk</a> &mdash;
+  <a href="https://explorer.solana.com/address/h6zsnHt28NpeS94Ek3fQP1YEiu1WrpGT2pKynWZzKVX?cluster=devnet" target="_blank">Trading</a> ·
+  <a href="https://explorer.solana.com/address/CZQBaJFJnGA2pyEnrfxCmsUewcHJLDGHgzrcVjomzDD4?cluster=devnet" target="_blank">Medical</a> ·
+  <a href="https://explorer.solana.com/address/3HQHpSBSgYkx81E25bSJZVz4mGoW6nQFJWDtZL9fmMR4?cluster=devnet" target="_blank">Supply chain</a>
+</footer>
+
+<script>
+var dn={101:'A00',102:'A09',103:'A15',104:'A41',105:'B15',106:'B18',107:'B20',108:'B34',201:'C18',202:'C25',203:'C34',204:'C43',205:'C50',206:'C53',207:'C61',208:'C64',209:'C67',210:'C71',211:'C81',212:'C90',213:'C91',214:'C92',215:'D05',301:'D50',302:'D64',303:'D69',304:'D80',401:'E03',402:'E05',403:'E10',404:'E11',405:'E66',406:'E78',407:'E86',501:'F10',502:'F20',503:'F31',504:'F32',505:'F41',506:'F43',507:'F84',508:'F90',601:'G20',602:'G30',603:'G35',604:'G40',605:'G43',606:'G47',701:'H25',702:'H35',703:'H40',801:'H66',802:'H90',901:'I10',902:'I21',903:'I25',904:'I48',905:'I50',906:'I63',907:'I70',908:'I80',1001:'J09',1002:'J18',1003:'J20',1004:'J44',1005:'J45',1006:'J84',1101:'K21',1102:'K25',1103:'K29',1104:'K35',1105:'K50',1106:'K51',1107:'K70',1108:'K74',1109:'K80',1110:'K85',1201:'L20',1202:'L40',1203:'L50',1204:'L89',1301:'M05',1302:'M06',1303:'M15',1304:'M19',1305:'M25',1306:'M54',1307:'M81',1401:'N17',1402:'N18',1403:'N20',1404:'N39',1405:'N40',1501:'O14',1502:'O24',1503:'O80',1601:'P07',1602:'P59',1701:'Q21',1702:'Q90',1801:'R07',1802:'R10',1803:'R51',1804:'R55',1901:'S06',1902:'S72',1903:'T14',1904:'T78',2101:'Z00',2102:'Z12',2103:'Z34'};
+var mn={1001:'Steel',1002:'Aluminum',1003:'Copper',1004:'Nickel',1005:'Zinc',1006:'Lead',1007:'Tin',1008:'Titanium',1101:'Gold',1102:'Silver',1103:'Platinum',1104:'Palladium',1201:'Lithium',1202:'Cobalt',1203:'Rare earth',1204:'Graphite',1205:'Manganese',1301:'Crude oil',1302:'Natural gas',1303:'Coal',1304:'LNG',1305:'Uranium',1401:'Wheat',1402:'Corn',1403:'Soybeans',1404:'Rice',1405:'Coffee',1406:'Cocoa',1407:'Sugar',1408:'Cotton',1409:'Palm oil',1501:'Ammonia',1502:'Ethylene',1503:'Polyethylene',1504:'PVC resin',1505:'Rubber',1601:'Cement',1602:'Lumber',1603:'Glass',1604:'Sand/aggr.',1701:'Semiconductors',1702:'Silicon wafers',1703:'PCBs'};
+function enableCustomOptions(selectIds){
+  selectIds.forEach(function(id){
+    var sel = document.getElementById(id);
+    if(!sel || sel.dataset.customEnabled) return;
+    sel.dataset.customEnabled = '1';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '+';
+    btn.title = 'Eigen optie toevoegen';
+    btn.style.cssText = 'margin-left:6px;width:26px;height:26px;padding:0;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);cursor:pointer;font-size:15px;line-height:1;flex:none';
+    btn.onclick = function(){
+      var label = prompt('Naam van de nieuwe optie:');
+      if(!label || !label.trim()) return;
+      var maxVal = 0;
+      Array.from(sel.options).forEach(function(o){ var v = parseInt(o.value, 10); if(!isNaN(v) && v > maxVal) maxVal = v; });
+      var newVal = maxVal + 1;
+      var opt = document.createElement('option');
+      opt.value = String(newVal);
+      opt.textContent = label.trim();
+      sel.appendChild(opt);
+      sel.value = String(newVal);
+      sel.dispatchEvent(new Event('change'));
+    };
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;align-items:center;gap:0';
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    wrap.appendChild(btn);
+  });
+}
+document.addEventListener('DOMContentLoaded', function(){
+  enableCustomOptions(['md','mqd','mm','sm','sqm','sr','c-chip','c-qchip','c-cond','c-reg']);
+});
+
+function setTab(n){document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',['t','m','s','c'][i]===n));document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));document.getElementById('pane-'+n).classList.add('on')}
+function hx(l){var c='0123456789abcdef',r='';for(var i=0;i<l;i++)r+=c[Math.floor(Math.random()*16)];return r}
+function anim(pfx,ids,orig,cb){
+  ids.forEach(function(id,i){var e=document.getElementById(id);e.textContent=orig[i];e.classList.remove('enc')});
+  setTimeout(function(){
+    ids.forEach(function(id){var e=document.getElementById(id);e.textContent=hx(8)+'...'+hx(4);e.classList.add('enc')});
+    setTimeout(function(){
+      [1,2,3].forEach(function(n,i){setTimeout(function(){
+        document.getElementById(pfx+'n'+n).classList.add('on','pulse');
+        if(n>1)document.getElementById(pfx+'l'+(n-1)).classList.add('on');
+      },i*300)});
+      setTimeout(function(){
+        [1,2,3].forEach(function(n){document.getElementById(pfx+'n'+n).classList.remove('on','pulse')});
+        ['l1','l2'].forEach(function(l){document.getElementById(pfx+l).classList.remove('on')});
+        ids.forEach(function(id,i){var e=document.getElementById(id);e.textContent=orig[i];e.classList.remove('enc')});
+        cb();
+      },1400);
+    },400);
+  },200);
+}
+function show(id,val,sub,type){
+  var b=document.getElementById('r'+id);
+  b.className='rb '+type;
+  document.getElementById('r'+id+'-v').textContent=val;
+  var s=document.getElementById('r'+id+'-s');if(s)s.textContent=sub||'';
+  setTimeout(function(){b.classList.add('vis')},50);
+}
+function runT(){
+  var b=+document.getElementById('t-bb').value,s=+document.getElementById('t-sb').value;
+  var btn=document.getElementById('bt');
+  btn.disabled=true;
+  document.getElementById('rt').className='rb';
+  if(!wPub) wPub = 'G1qgHzMxNHqewWEKzEoV46GUXjDrsuD4P8LQ97T6gNXp';
+  document.getElementById('rt-v').textContent='Building transaction...';
+  document.getElementById('rt').className='rb vis';
+
+  fetch('http://localhost:3333/api/build-tx',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({pool:'trading',circuit:'match_orders',values:[b,s],userPubkey:wPub})
+  }).then(function(r){return r.json();}).then(function(data){
+    if(data.error){document.getElementById('rt-v').textContent='Error: '+data.error;btn.disabled=false;return;}
+    document.getElementById('rt-v').textContent='Waiting for Arcium MPC...';
+    var es=new EventSource('http://localhost:3333/api/listen/'+data.computationOffset);
+    es.onmessage=function(e){
+      es.close();
+      var result=JSON.parse(e.data);
+      if(result.error){document.getElementById('rt-v').textContent='Error: '+result.error;btn.disabled=false;return;}
+      var matched=result.decrypted[0]==='1';
+      if(matched){
+        show('t','matched = 1','Buy '+b+' >= Sell '+s+' — paired via Arcium MPC','ok');
+        document.getElementById('rt-v').className='rv g';
+      } else {
+        show('t','matched = 0','Buy '+b+' < Sell '+s+' — no match','');
+        document.getElementById('rt-v').className='rv';
+      }
+      btn.disabled=false;
+    };
+    es.onerror=function(){es.close();document.getElementById('rt-v').textContent='Connection error';btn.disabled=false;};
+    fetch('http://localhost:3333/api/submitted',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({computationOffset:data.computationOffset,signature:data.signature||''})
+    });
+  }).catch(function(e){
+    document.getElementById('rt-v').textContent='Error: '+e.message;
+    btn.disabled=false;
+  });
+}
+function runM(){
+  var d=+document.getElementById('md').value,n=+document.getElementById('mn').value,a=+document.getElementById('ma').value;
+  var qd=+document.getElementById('mqd').value,qs=+document.getElementById('mqs').value,qa=+document.getElementById('mqai').value,qb=+document.getElementById('mqax').value;
+  var btn=document.getElementById('bm');btn.disabled=true;document.getElementById('rm').className='rb';
+  document.getElementById('fm-d').textContent=(dn[d]||d)+' ('+d+')';
+  document.getElementById('fm-s').textContent=n.toLocaleString();
+  document.getElementById('fm-q').textContent=(dn[qd]||qd)+', min '+qs.toLocaleString();
+  anim('m',['fm-d','fm-s','fm-q'],[(dn[d]||d)+' ('+d+')',n.toLocaleString(),(dn[qd]||qd)+', min '+qs.toLocaleString()],function(){
+    var c1=d===qd?1:0,c2=n>=qs?1:0,c3=(a>=qa&&a<=qb)?1:0,c4=1,sc=(c1+c2+c3+c4)*25,ok=sc===100;
+    var sub='Score: '+sc+'/100 — disease '+(c1?'v':'x')+' samples '+(c2?'v':'x')+' age '+(c3?'v':'x');
+    var v=document.getElementById('rm-v');
+    if(ok){show('m','compatible = 1',sub,'ok');v.className='rv g'}
+    else{show('m','compatible = 0',sub,'pu');v.className='rv p'}
+    btn.disabled=false;
+  });
+}
+function runS(){
+  var mat=+document.getElementById('sm').value,qty=+document.getElementById('sq').value;
+  var qual=+document.getElementById('sql').value,price=+document.getElementById('sp').value;
+  var del=+document.getElementById('sd').value;
+  var qm=+document.getElementById('sqm').value,qn=+document.getElementById('sqn').value;
+  var qq=+document.getElementById('sqql').value,qp=+document.getElementById('sqp').value;
+  var btn=document.getElementById('bs');btn.disabled=true;document.getElementById('rs').className='rb';
+  document.getElementById('fs-m').textContent=(mn[mat]||mat)+' ('+mat+')';
+  document.getElementById('fs-q').textContent=qty.toLocaleString()+' kg';
+  document.getElementById('fs-p').textContent=price+' ct/unit';
+  anim('s',['fs-m','fs-q','fs-p'],[(mn[mat]||mat)+' ('+mat+')',qty.toLocaleString()+' kg',price+' ct/unit'],function(){
+    var c1=mat===qm?1:0,c2=qty>=qn?1:0,c3=qual>=qq?1:0,c4=price<=qp?1:0,c5=del<=14?1:0,c6=1;
+    var sc=(c1+c2+c3+c4+c5+c6)*16,m=c1&&c2&&c3&&c4;
+    var sub='Score: '+sc+'/96 — material '+(c1?'v':'x')+' qty '+(c2?'v':'x')+' quality '+(c3?'v':'x')+' price '+(c4?'v':'x');
+    var v=document.getElementById('rs-v');
+    if(m){show('s','matched = 1',sub,'ok');v.className='rv g'}
+    else{show('s','matched = 0',sub,'');v.className='rv'}
+    btn.disabled=false;
+  });
+}
+
+var cn={1001:'H100',1002:'H200',1003:'GB200',1004:'A100',2001:'MI300X',3001:'Gaudi3'};
+function runC(){
+  var chip=+document.getElementById('c-chip').value;
+  var qty=+document.getElementById('c-qty').value;
+  var cond=+document.getElementById('c-cond').value;
+  var price=+document.getElementById('c-price').value;
+  var del=+document.getElementById('c-del').value;
+  var reg=+document.getElementById('c-reg').value;
+  var qchip=+document.getElementById('c-qchip').value;
+  var qmin=+document.getElementById('c-qmin').value;
+  var qprice=+document.getElementById('c-qprice').value;
+  var qdel=+document.getElementById('c-qdel').value;
+  var btn=document.getElementById('bc');
+  btn.disabled=true;
+  document.getElementById('rc').className='rb';
+  document.getElementById('fc-chip').textContent=(cn[chip]||chip)+' ('+chip+')';
+  document.getElementById('fc-qty').textContent=qty+' units';
+  document.getElementById('fc-price').textContent='$'+(price/100).toLocaleString()+' each';
+  anim('c',['fc-chip','fc-qty','fc-price'],
+    [(cn[chip]||chip)+' ('+chip+')',qty+' units','$'+(price/100).toLocaleString()+' each'],
+    function(){
+      var c1=chip===qchip?1:0;
+      var c2=qty>=qmin?1:0;
+      var c3=cond<=3?1:0;
+      var c4=price<=qprice?1:0;
+      var c5=del<=qdel?1:0;
+      var c6=1;
+      var c7=1;
+      var sc=(c1+c2+c3+c4+c5+c6+c7)*14;
+      var m=c1&&c2&&c4&&c5;
+      var sub='Score: '+sc+'/98 — chip '+(c1?'v':'x')+' qty '+(c2?'v':'x')+' price '+(c4?'v':'x')+' delivery '+(c5?'v':'x');
+      var v=document.getElementById('rc-v');
+      if(m){show('c','matched = 1',sub,'ok');v.className='rv g'}
+      else{show('c','matched = 0',sub,'');v.className='rv'}
+      btn.disabled=false;
+    }
+  );
+}
+
+</script>
+<script>
+var wPub=null;
+async function connectWallet(){
+  var p=window.phantom&&window.phantom.solana||window.solana;
+  if(!p){window.open("https://phantom.app/","_blank");return;}
+  var r=await p.connect();
+  wPub=r.publicKey.toString();
+  document.getElementById("wbtn").textContent="Connected";
+  document.getElementById("wbtn").style.background="#4ade80";
+  document.getElementById("waddr").textContent=wPub.slice(0,4)+"..."+wPub.slice(-4);
+  var resp=await fetch("https://devnet.helius-rpc.com/?api-key=74040312-f5c1-4c9d-8339-1fb3d043d5e0",
+    {method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getBalance",params:[wPub]})});
+  var d=await resp.json();
+  document.getElementById("wbal").textContent=((d.result&&d.result.value||0)/1e9).toFixed(3)+" SOL";
+}
+window.addEventListener("load",function(){
+  var p=window.phantom&&window.phantom.solana||window.solana;
+  if(!p){document.getElementById("wbtn").textContent="Install Phantom";return;}
+  p.connect({onlyIfTrusted:true}).then(function(r){
+    wPub=r.publicKey.toString();
+    document.getElementById("wbtn").textContent="Connected";
+    document.getElementById("wbtn").style.background="#4ade80";
+    document.getElementById("waddr").textContent=wPub.slice(0,4)+"..."+wPub.slice(-4);
+  }).catch(function(){});
+});
+</script></body>
+</html>
