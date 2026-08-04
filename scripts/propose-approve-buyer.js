@@ -11,7 +11,7 @@ const CHIP_PROGRAM_ID = new PublicKey("ActujXSW14rbGN3tBmNznVEu86Y8orXJrCnbg9BnQ
 
 // Pas dit aan naar het adres dat je wilt goedkeuren voor export-gecontroleerde handel op Chip.
 // Standaard: je eigen testwallet (heartbeat.json), zodat de match_pair-test kan slagen.
-const BUYER_TO_APPROVE = new PublicKey("GaU7itnumyaKbXmVDQtbEurimomGk4K3uFzur1Nbx9X2");
+const BUYER_TO_APPROVE = new PublicKey("G1qgHzMxNHqewWEKzEoV46GUXjDrsuD4P8LQ97T6gNXp");
 const REGION_CODE = 1; // arbitrair voor devnet-test
 const EXPIRES_AT = 0; // 0 = nooit verlopen
 

@@ -15,7 +15,7 @@ function anchorDiscriminator(name) {
 
 async function main() {
   const connection = new Connection(RPC, { commitment: "confirmed" });
-  // huidige guardian (GaU7it, heartbeat.json) moet ondertekenen -- dit is de allerlaatste keer dat we deze key gebruiken
+  // huidige guardian ondertekent (op moment van schrijven: G1qg..., zie scripts/set-guardian-chip.js-historie voor context)
   const owner = Keypair.fromSecretKey(new Uint8Array(JSON.parse(fs.readFileSync(`${os.homedir()}/solana_darkpool/heartbeat.json`).toString())));
   const provider = new anchor.AnchorProvider(connection, new anchor.Wallet(owner), { commitment: "confirmed" });
   anchor.setProvider(provider);
