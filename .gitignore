@@ -64,3 +64,9 @@ heartbeat.json
 heartbeat_daemon.b64
 *.keypair.json
 id.json
+
+# Lokale RPC/API-credentials -- nooit hardcoden in scripts
+.env
+
+# Lokale RPC/API-credentials -- nooit hardcoden in scripts
+.env
