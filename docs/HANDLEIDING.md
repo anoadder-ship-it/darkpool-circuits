@@ -12,7 +12,7 @@ Vier versleutelde darkpools op Solana: Trading, Medical, Supply Chain, Chip Mark
 
 ## Deel 1: Live demo
 
-Een zelfstandige HTML-demo (`demo.html`) zit meegepakt in het npm-pakket zelf en werkt direct in de browser, geen build-stap nodig. Als er ook een losse GitHub Pages-versie bestaat, controleer eerst of die nog actueel is voordat je erop vertrouwt — deze handleiding is net herschreven omdat de vorige versie al lang niet meer klopte, en dat soort losse deploys verouderen het snelst.
+Een zelfstandige HTML-demo (`demo.html`) zit meegepakt in het npm-pakket zelf en werkt direct in de browser, geen build-stap of externe hosting nodig.
 
 ---
 
