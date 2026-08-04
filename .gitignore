@@ -74,3 +74,8 @@ id.json
 # Arcium localnet trusted-dealer key material -- lokale wegwerptestsleutels, nooit committen
 artifacts/localnet/*master_seed*
 artifacts/localnet/*identity*
+
+# Arcium test-artefacten -- regenereerbaar via 'arcium test', bevat ook
+# MPC-sleutelmateriaal (node-identiteiten, BLS/x25519-keys, trusted-dealer
+# config) dat nooit publiek had mogen staan
+artifacts/
