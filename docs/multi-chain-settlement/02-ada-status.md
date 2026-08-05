@@ -40,10 +40,16 @@ Puur intentieverklaring op X ("Let's do it" / "Time to get cooking"),
 geen bevestigd technisch vervolg gevonden in bronnen tot en met maart
 2026. Mogelijk (niet bevestigd) opgegaan in de LayerZero-route hierboven.
 
-### Wormhole - NIET live
+### Wormhole - NIET live, extra bevestigd via broncode
 
-Zie eerdere onderzoeksronde: Cardano Treasury-financieringsvoorstel,
-"pre-submission discussion"-stadium.
+Cardano Treasury-financieringsvoorstel, "pre-submission discussion"-stadium.
+Extra geverifieerd door Wormhole's eigen GitHub-organisatie (79-82 repos,
+inclusief wormhole-foundation/wormhole-sdk-ts, hun officiele TypeScript
+SDK) direct te doorzoeken: geen enkele Cardano-vermelding in hun eigen
+broncode of SDK-documentatie. De SDK-voorbeelden noemen expliciet
+Ethereum en Solana, geen Cardano. Dit bevestigt onafhankelijk van
+nieuwsartikelen dat Cardano-ondersteuning niet in Wormhole's eigen
+codebase zit.
 
 ## Wat WEL al bestaat en werkt (uit eerdere onderzoeksronde)
 
