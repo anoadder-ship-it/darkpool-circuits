@@ -1,27 +1,48 @@
-# ADA-verrekening — status: NIET starten
+# ADA-verrekening - status en opties
 
-**Belangrijkste bevinding (2026-08-05):** Wormhole's Cardano-integratie
-bestaat nog niet als live, werkende infrastructuur. Wat er is:
+## Wormhole specifiek: nog niet live
 
-- Een Project Catalyst-voorstel (Cardano's community-financieringsprogramma)
-  voor een "Ethereum to Cardano Multi-Asset Bridge Powered by Wormhole"
-  https://projectcatalyst.io/funds/14/cardano-use-cases-partners-and-products/ethereum-to-cardano-multi-asset-bridge-powered-by-wormhole
-- Een Treasury-voorstel op het Cardano-forum voor $5.000.000 in ADA,
-  status "pre-submission discussion" (nog niet eens formeel ingediend)
-  https://forum.cardano.org/t/wormhole-cardano-deployment-treasury-proposal/154470
+Bevestigd via meerdere bronnen, laatst gecheckt 2026-08-05: Wormhole's
+Cardano-integratie is een Cardano Treasury-financieringsvoorstel
+($5.000.000 ADA), status "pre-submission discussion". Een Nederlandstalig
+artikel (cryptobenelux.com, 7 mei 2026) bevestigt expliciet dat de deal
+nog niet rond is - het is een governance-keuze die Cardano nog moet maken.
+Het voorstel zelf belooft dat ADA pas binnen 60 dagen na goedkeuring +
+mainnet-livegang als asset op Ethereum/Solana beschikbaar komt.
 
-Beide beschrijven een architectuur (Plutus-contracten, Guardian-verificatie,
-EdDSA/Schnorr-handtekeningen) maar dit is **plan, geen product**.
+Bronnen:
+- forum.cardano.org/t/wormhole-cardano-deployment-treasury-proposal/154470
+- projectcatalyst.io (fund 14, Ethereum to Cardano Multi-Asset Bridge)
+- cryptobenelux.com/altcoin-nieuws/wormhole-wil-5-miljoen-uit-cardano-treasury-voor-cross-chain-deployment
 
-## Wat te doen
+Periodiek herchecken: Wormhole's eigen Supported Networks-documentatie
+(wormhole.com/docs/products/reference/supported-networks/) op Cardano.
 
-Periodiek (bijv. elk kwartaal) opnieuw controleren:
-1. Is de Cardano Treasury-stemming voor dit voorstel geweest, en aangenomen?
-2. Staat er een live wADA/wrapped-ADA-mint-adres op Solana in Wormhole's
-   eigen "Supported Networks"-documentatie? https://wormhole.com/docs/products/reference/supported-networks/
-3. Zo ja: dit document bijwerken met het mint-adres en dan pas 03-implementatieplan.md
-   voor ADA activeren.
+## Wél al bestaande, live alternatieven (nog te verifieren)
 
-**Niet doen:** een alternatieve/andere ADA-bridge zoeken om dit te
-omzeilen -- dat zou weer een niet-Wormhole, mogelijk minder beproefde
-bridge introduceren, precies het risico dat we willen vermijden.
+Bij dieper onderzoek blijken er al gevestigde Cardano-bruggen te bestaan,
+die niet wachten op Wormhole vereisen:
+
+- **Milkomeda C1** - live sinds april 2022, EVM-sidechain voor Cardano,
+  geaudit door Certora/Certik/Arbitrary Execution. Federated validator-set
+  (minder gedecentraliseerd dan bijv. Wormhole's Guardian-model), en
+  primair Ethereum-georienteerd - een directe Solana-koppeling is niet
+  bevestigd, waarschijnlijk een extra bridge-hop nodig (Solana -> Ethereum
+  -> Milkomeda -> Cardano), wat extra vertrouwenspunten toevoegt.
+- **Wanchain (WanBridge)** - non-custodial, claimt 28+ chains inclusief
+  Bitcoin/Ethereum/Solana. Genoemd (CoinBrain, jan 2026) als beste
+  bridging-aggregator voor Cardano qua netwerkdekking. Vereist eigen
+  verificatie: bestaat er een DIRECTE Solana<->Cardano-route, of ook hier
+  een tussenstap? Nog niet gecontroleerd.
+
+## Aanbeveling
+
+Niet zelf bouwen (zie README.md in deze map voor de volledige afweging).
+Als ADA-connectiviteit eerder gewenst is dan Wormhole's Cardano-livegang:
+Wanchain is de eerste kandidaat om grondig te onderzoeken (architectuur,
+audits, hoeveel TVL/bewezen trackrecord, directheid van de Solana-Cardano-
+route) voordat er een keuze gemaakt wordt. Wormhole blijft de
+lange-termijn-voorkeur zodra het live gaat, gezien de rest van onze suite
+al op Wormhole-achtige denkwijze is voorbereid (zie 01-zbtc.md - zBTC's
+eigen ontwikkelaar breidt ook naar Cardano uit, nog een derde mogelijke
+route om in de gaten te houden).
