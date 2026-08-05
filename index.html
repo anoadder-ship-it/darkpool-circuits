@@ -152,6 +152,10 @@ footer a:hover{text-decoration:underline}
 <!-- TRADING -->
 <div id="pane-t" class="pane on">
   <div class="card">
+    <div class="fg">
+      <div class="fi"><label>Asset</label><select id="t-asset"><option value="1001">BTC/USD</option><option value="1002">ETH/USD</option><option value="1003">SOL/USD</option><option value="1004">USDC/USD</option><option value="1005">USDT/USD</option><option value="1006">BNB/USD</option><option value="1007">XRP/USD</option><option value="1008">AVAX/USD</option><option value="2001">AAPL</option><option value="2002">MSFT</option><option value="2003">GOOGL</option><option value="2004">AMZN</option><option value="2005">NVDA</option><option value="2006">TSLA</option><option value="2007">META</option><option value="3001">EUR/USD</option><option value="3002">GBP/USD</option><option value="3003">USD/JPY</option><option value="3004">USD/CHF</option><option value="3005">AUD/USD</option><option value="3006">USD/CAD</option><option value="4001">Gold (XAU)</option><option value="4002">Silver (XAG)</option><option value="4003">Crude Oil (WTI)</option><option value="4004">Brent Crude</option><option value="4005">Natural Gas</option><option value="5001">S&P 500</option><option value="5002">Nasdaq 100</option><option value="5003">Dow Jones</option><option value="5004">Russell 2000</option></select></div>
+    </div>
+    <div class="hr"></div>
     <div class="stitle">Buy order</div>
     <div class="fg">
       <div class="fi"><label>Bid price</label><input type="number" id="t-bb" value="100"></div>
@@ -386,7 +390,7 @@ function enableCustomOptions(selectIds){
   });
 }
 document.addEventListener('DOMContentLoaded', function(){
-  enableCustomOptions(['md','mqd','mm','sm','sqm','sr','c-chip','c-qchip','c-cond','c-reg']);
+  enableCustomOptions(['t-asset','md','mqd','mm','sm','sqm','sr','c-chip','c-qchip','c-cond','c-reg']);
 });
 
 function setTab(n){document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',['t','m','s','c'][i]===n));document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));document.getElementById('pane-'+n).classList.add('on')}
