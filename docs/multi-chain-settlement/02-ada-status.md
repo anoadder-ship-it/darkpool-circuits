@@ -1,61 +1,66 @@
 # ADA-verrekening - status en opties
 
 **BELANGRIJK: dit is onderzoek/planning, GEEN beschikbare functionaliteit.**
-Niets hieronder is al geimplementeerd in de darkpool-programma's of de
-demo. Dit document bestaat om een toekomstige sessie een goed startpunt
-te geven, niet om aan te kondigen dat iets al werkt.
+Niets hieronder is geimplementeerd in de darkpool-programma's of de demo.
 
-## Drie kandidaten, laatst gecheckt 2026-08-05
+## Definitieve stand na grondig bronnenonderzoek (2026-08-05, incl. GitHub en LayerZero's eigen officiele deployment-lijst)
 
-### 1. Cardano's LayerZero-integratie + Stargate - MEEST VEELBELOVEND, nog te bevestigen
+**Geen van de nieuwe/aangekondigde ADA-Solana-routes is vandaag daadwerkelijk
+live.** Eerdere aanname dat LayerZero/Stargate al gedeployed was op Cardano
+bleek bij dieper bronnenonderzoek onjuist - gecorrigeerd hieronder.
 
-Aangekondigd februari 2026 door Hoskinson (Consensus Hong Kong 2026):
-LayerZero Endpoint-smart-contracts + Stargate (een van de grootste
-bestaande cross-chain-bridges qua volume) rechtstreeks op Cardano,
-verbindt met 80+ chains inclusief expliciet Solana. Gebruikt het
-Omnichain-Fungible-Token-standaard (burn-and-mint, geen traditionele
-wrapped-tokens).
+### LayerZero + Stargate op Cardano - AANKONDIGING/OVEREENKOMST, GEEN DEPLOYMENT
 
-Officiele Cardano-bron (Essential Cardano, cardano's eigen educatieve
-site) beschrijft dit in tegenwoordige tijd als functionerend:
-essentialcardano.io/article/bridging-the-gap-cardano-goes-multichain-with-layerzero
+Bronnen die dit bevestigen, van hoog naar laag gezag:
 
-Wel een kanttekening: sommige februari-2026-artikelen gebruiken nog
-"once deployed" en noemen de exacte implementatietijdlijn niet bekend op
-dat moment. Zes maanden later (nu) is het aannemelijk dat dit live is,
-maar NIET bevestigd met een concreet ADA-op-Solana-mint-adres.
+- LayerZero's eigen officiele "Deployed Endpoints"-lijst
+  (docs.layerzero.network/v2/deployments/deployed-contracts) bevat GEEN
+  Cardano-vermelding.
+- Er bestaat een apart Project Catalyst-financieringsvoorstel getiteld
+  "LayerZero Support on Cardano Testnets"
+  (projectcatalyst.io/funds/14/.../layerzero-support-on-cardano-testnets)
+  - dit is een voorstel om LayerZero uberhaupt op TESTNET te krijgen,
+  met mainnet expliciet als latere "foundation teams can evaluate this
+  for mainnet promotion"-stap daarna.
+- Essential Cardano's eigen officiele artikel (11 feb 2026) zegt het
+  zelf: "Development will soon be underway... ready to expand to
+  Cardano once the LayerZero Endpoint is deployed" - toekomstige tijd.
 
-**Actie bij oppak: dit als eerste verifieren** - LayerZero's eigen
-Solana-documentatie checken (docs.layerzero.network/v2/developers/solana)
-en Stargate's interface zelf raadplegen voor een daadwerkelijk
-ADA-mint-adres op Solana.
+Wat WEL is gebeurd (februari 2026): een bestuurlijke overeenkomst/
+toezegging, goedgekeurd door het Cardano Steering Committee (IO Group,
+Cardano Foundation, Emurgo, Midnight Foundation, Intersect). Geen
+technische deployment. Nieuwsartikelen ("Cardano moves forward with
+LayerZero", "no longer an island") beschrijven deze overeenkomst in een
+toon die voortgang suggereert, maar zijn zelf ook geen bevestiging van
+een werkend product.
 
-### 2. Wanchain (WanBridge) - bestaand, non-custodial, nog te verifieren
+### Hoskinson/Yakovenko-tweet-aankondiging (dec 2025) - ZELFDE STATUS
 
-Zie eerdere versie van dit document: 28+ chains inclusief Solana, claim
-van Cardano-dekking nog niet zelf geverifieerd op directheid van de route.
+Puur intentieverklaring op X ("Let's do it" / "Time to get cooking"),
+geen bevestigd technisch vervolg gevonden in bronnen tot en met maart
+2026. Mogelijk (niet bevestigd) opgegaan in de LayerZero-route hierboven.
 
-### 3. Wormhole - NIET live
+### Wormhole - NIET live
 
-Wormhole's eigen Cardano-integratie is een lopend Cardano-Treasury-
-financieringsvoorstel ($5.000.000 ADA), status "pre-submission
-discussion" per 2026-08-05, expliciet bevestigd door zowel het
-voorstel zelf als een aparte bron dat een voorstel in dit stadium nog
-geen echte on-chain governance-actie is (cryptobenelux.com, 7 mei 2026).
+Zie eerdere onderzoeksronde: Cardano Treasury-financieringsvoorstel,
+"pre-submission discussion"-stadium.
 
-**Denk niet dat dit al Wormhole is:** een aparte, veelbesproken
-aankondiging van Hoskinson (Cardano) en Yakovenko (Solana) in december
-2025 ("Let's do it" / "Time to get cooking" op X) ging over een DIRECTE
-Cardano-Solana-brug, LOS van Wormhole - en was op het moment van
-onderzoek (meerdere bronnen dec 2025 - maart 2026) zelf ook nog puur een
-aankondiging van intentie, geen bevestigd live product. Mogelijk is dit
-inmiddels opgegaan in of vervangen door de LayerZero-integratie hierboven
-- niet apart nagetrokken, gewoon een van beide onderzoeken bij oppak.
+## Wat WEL al bestaat en werkt (uit eerdere onderzoeksronde)
 
-## Aanbeveling
+- **Milkomeda C1** - live sinds april 2022, EVM-sidechain, geaudit
+  (Certora/Certik/Arbitrary Execution). Federated validator-set, primair
+  Ethereum-georienteerd, directe Solana-koppeling niet bevestigd.
+- **Wanchain (WanBridge)** - non-custodial, claimt 28+ chains incl.
+  Solana. Directheid van een eventuele Cardano-route nog niet zelf
+  geverifieerd.
 
-Niet zelf bouwen (zie README.md in deze map). Bij oppak: eerst optie 1
-(LayerZero/Stargate) grondig verifieren met een daadwerkelijk mint-adres
-voordat er iets gebouwd wordt - dit lijkt de meest solide, meest recente
-en meest officieel-gedragen route, maar "lijkt solide" is geen
-"bevestigd werkend."
+## Aanbeveling (herzien)
+
+Bij oppak: **Wanchain grondig verifieren als eerste concrete kandidaat**
+(architectuur, audits, trackrecord, of er echt een directe Solana-
+Cardano-route bestaat) - dit is de enige kandidaat die nu al
+daadwerkelijk live lijkt te zijn met brede chain-dekking. LayerZero/
+Stargate-Cardano is de lange-termijn-voorkeur zodra het daadwerkelijk
+gedeployed wordt (te herchecken: heeft het Catalyst-testnet-voorstel
+gewonnen/is het uitgevoerd; staat Cardano inmiddels op LayerZero's eigen
+Deployed-Endpoints-lijst), maar dat is nu aantoonbaar nog niet het geval.
