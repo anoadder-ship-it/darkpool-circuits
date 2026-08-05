@@ -11,13 +11,38 @@ abstracte u64-waarden - de matchlogica raakt dit niet. De verandering zit
 uitsluitend in de instructies die daadwerkelijk fondsen vasthouden of
 vrijgeven.
 
-## Stap 1: analyse huidige escrow-code (Chip)
+## Stap 1: analyse huidige escrow-code (Chip) -- VOLTOOID 2026-08-05
 
-Voor er iets gewijzigd wordt: chip_darkpool/src/lib.rs's escrow-instructies
-(release_escrow en gerelateerde) grondig doorlezen om precies vast te
-stellen welke instructies daadwerkelijk lamports/SOL verplaatsen versus
-welke puur bedragen bijhouden. Nog niet gedaan deze sessie - eerste
-concrete actie bij oppak.
+Gelezen: chip_darkpool/src/lib.rs regels 310-430. Bevindingen:
+
+- `create_escrow`: gebruikt `system_instruction::transfer` (native SOL)
+  van koper naar de escrow-PDA, via `program::invoke`.
+- `release_escrow`, `resolve_dispute`, `claim_after_timeout`: manipuleren
+  ALLE drie rechtstreeks lamports via `try_borrow_mut_lamports()` op zowel
+  het escrow-account als de ontvanger -- dit werkt alleen omdat het
+  escrow-account een gewoon System-Program-account is dat zelf SOL
+  vasthoudt.
+- `EscrowAccount`-struct heeft geen mint-veld -- SOL is impliciet.
+
+Conclusie: dit is geen kleine aanpassing van bestaande regels. Lamport-
+manipulatie moet overal vervangen worden door SPL-token-CPI's
+(`token::transfer`, via het `anchor_spl::token`-crate), met:
+- de escrow-PDA als signing authority via PDA-seeds (`invoke_signed`,
+  niet het huidige `invoke`)
+- nieuwe accounts per instructie-context: token_program, een escrow-eigen
+  token-account (ATA, of PDA-derived token account), koper/verkoper-ATA's
+- een nieuw `mint: Pubkey`-veld in `EscrowAccount`
+
+## Stap 1b: openstaande ontwerpvraag (nog niet beslist)
+
+Bestaande instructies wijzigen (breaking change voor alles wat al met
+deze escrow-vorm werkt) versus NIEUWE, parallelle instructies toevoegen
+(`create_escrow_spl`, `release_escrow_spl`, etc., SOL-pad ongewijzigd
+laten). Gegeven dat dit nog op devnet draait zonder productie-gebruikers,
+is een breaking change technisch acceptabel, maar parallelle instructies
+zijn veiliger om te bouwen/testen zonder de bewezen SOL-flow te
+verstoren. Voorstel voor bij oppak: parallelle instructies, later
+overwegen of samenvoegen zinvol is.
 
 ## Stap 2: programma-wijziging
 
